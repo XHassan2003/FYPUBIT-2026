@@ -15,6 +15,7 @@ import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { requirePublishableKey } from "@/constants/auth";
 import { colors } from "@/constants/theme";
+import { useOnboarding } from "@/store/useOnboarding";
 import { useWardrobe } from "@/store/useWardrobe";
 import { useWardrobeSync } from "@/store/wardrobeSync";
 
@@ -100,7 +101,13 @@ export default function RootLayout() {
 
   useEffect(() => useWardrobe.persist.onFinishHydration(() => setHydrated(true)), []);
 
-  if (!fontsLoaded || !hydrated) {
+  // Likewise for the introduction: deciding before the saved answer arrives
+  // would replay it on every launch.
+  const [introRead, setIntroRead] = useState(() => useOnboarding.persist.hasHydrated());
+
+  useEffect(() => useOnboarding.persist.onFinishHydration(() => setIntroRead(true)), []);
+
+  if (!fontsLoaded || !hydrated || !introRead) {
     return null;
   }
 

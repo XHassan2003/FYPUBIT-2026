@@ -31,11 +31,14 @@ export const inkAlpha = {
   a35: "rgba(21, 18, 14, 0.35)",
   a40: "rgba(21, 18, 14, 0.40)",
   a70: "rgba(21, 18, 14, 0.70)",
+  a80: "rgba(21, 18, 14, 0.80)",
 };
 
 export const paperAlpha = {
+  a40: "rgba(243, 240, 234, 0.40)",
   a50: "rgba(243, 240, 234, 0.50)",
   a60: "rgba(243, 240, 234, 0.60)",
+  a70: "rgba(243, 240, 234, 0.70)",
   a85: "rgba(243, 240, 234, 0.85)",
   a92: "rgba(243, 240, 234, 0.92)",
   a95: "rgba(243, 240, 234, 0.95)",
@@ -50,6 +53,10 @@ export const emberAlpha = {
 export const gradients = {
   paperFade: ["rgba(243, 240, 234, 0)", colors.paper] as const,
   thumbShade: ["rgba(21, 18, 14, 0)", "rgba(21, 18, 14, 0.25)"] as const,
+  // Over photography: the first keeps the wordmark readable at the top of an
+  // onboarding slide, the second carries the welcome copy and buttons.
+  topShade: ["rgba(21, 18, 14, 0.45)", "rgba(21, 18, 14, 0)"] as const,
+  welcomeScrim: ["rgba(21, 18, 14, 0)", "rgba(21, 18, 14, 0.75)", colors.ink] as const,
 };
 
 export const spacing = {

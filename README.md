@@ -72,6 +72,8 @@ way, so it is safe to share within the team. `.env` is gitignored so nobody
 commits one by accident; the secret key (`sk_…`) must never go in this project.
 
 ```
+app/(auth)/welcome.tsx      first screen when signed out: Create account or Sign in
+app/(auth)/onboarding.tsx   the introduction, replayed from Welcome
 app/(auth)/sign-in.tsx      email or username, + password, + Continue with Google
 app/(auth)/sign-up.tsx      email, username, password, then the emailed code
 app/sso-callback.tsx        where the Google redirect lands
@@ -185,7 +187,7 @@ pytest
 
 ```
 app/_layout.tsx          fonts, storage, Clerk, and the signed-in/signed-out route split
-app/(auth)/              sign-in and sign-up, reachable only while signed out
+app/(auth)/              welcome, introduction, sign-in and sign-up — only while signed out
 app/sso-callback.tsx     the Google redirect's landing route — outside both guards
 app/try-on.tsx           Virtual try-on — the five steps, in order
 app/(tabs)/_layout.tsx   tab bar — a floating pill with try-on raised from its middle
@@ -205,6 +207,8 @@ data/myWardrobe.ts       placeholder for the bulk-import tool's output — not c
 data/colorSeasons.ts     four seasonal palettes, the quiz questions, computeSeason()
 store/useWardrobe.ts     zustand + persist — items, outfits, profile, suggestOutfit(), matchItemToProfile()
 store/useTryOn.ts        the try-on in progress — shared by Home and the flow, not persisted
+store/useOnboarding.ts   whether this phone has seen the introduction
+data/onboarding.ts       the three introduction slides: copy and photographs
 store/wardrobeSync.ts    pulls the account's wardrobe on sign-in, pushes local changes — see Account sync
 store/wardrobeMerge.ts   the three-way merge between this phone and the server
 store/__tests__/useTryOn.test.ts  the photo check on step three, both sides of every threshold
@@ -215,6 +219,7 @@ jest.setup.js            stands in for the native modules Jest has no device for
 hooks/useDisplayName.ts  Clerk's name for the Style greeting and the Profile heading
 hooks/useGarmentAnalysis.ts  pick, resize and read a garment photo
 
+components/Onboarding.tsx       the three swipeable introduction slides
 components/AuthLayout.tsx       the auth shell, field, submit, divider and notice slab
 components/GoogleButton.tsx     the Google mark, and the SSO call behind it
 components/PhotoAnalysis.tsx    what the analyser read off the photo, and that it is editable
@@ -231,6 +236,7 @@ components/SectionHeader.tsx    eyebrow + hairline rule + optional action
 components/EmptyState.tsx       image, headline, message, action
 components/Toggle.tsx           square switch for preferences
 
+assets/images/onboarding/ four generated photographs: three slides and Welcome
 assets/images/editorial/  seven photographs used by Home, Style, Wardrobe, Looks,
                           Profile, the quiz result and the try-on sample
 
