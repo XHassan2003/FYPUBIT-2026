@@ -19,7 +19,7 @@ import * as ImagePicker from "expo-image-picker";
 // development build to run it in.
 import * as MediaLibrary from "expo-media-library/legacy";
 import * as Sharing from "expo-sharing";
-import { Image as RNImage } from "react-native";
+import { Platform, Image as RNImage } from "react-native";
 import { create } from "zustand";
 import { toggleInOutfit, WardrobeItem } from "@/data/wardrobe";
 import { useWardrobe } from "./useWardrobe";
@@ -37,9 +37,11 @@ import { useWardrobe } from "./useWardrobe";
  */
 
 /**
- * A stand-in for demoing without photographing anyone. Resolved through
- * `resolveAssetSource` because the manipulator wants a URI, and a bundled
- * `require` is a module id until it is asked for one.
+ * A stand-in for demoing without photographing anyone. Turned into a URI
+ * because that is what the manipulator wants: on Android and iOS a bundled
+ * `require` is a module id until `resolveAssetSource` is asked for one, while on
+ * web it is already an object carrying `uri` — and react-native-web has no
+ * `resolveAssetSource` to ask, so calling it there fails as this module loads.
  *
  * Its own file rather than the `today-hero.jpg` this used to point at, and the
  * reason is the model. What it wants of the *person* photograph is **one
@@ -63,9 +65,10 @@ import { useWardrobe } from "./useWardrobe";
  * Unsplash License, free for commercial use, no attribution required.
  * Source: unsplash.com/photos/1742320681681-1ca1e2a2583e
  */
-export const TRY_ON_DEMO_PHOTO = RNImage.resolveAssetSource(
-  require("@/assets/images/editorial/try-on-sample.jpg")
-)!.uri;
+const demoPhoto = require("@/assets/images/editorial/try-on-sample.jpg");
+
+export const TRY_ON_DEMO_PHOTO: string =
+  Platform.OS === "web" ? demoPhoto.uri : RNImage.resolveAssetSource(demoPhoto)!.uri;
 
 /**
  * Garment images do not need to be large. The model reads them for colour, cut

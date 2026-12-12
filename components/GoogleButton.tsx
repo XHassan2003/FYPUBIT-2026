@@ -5,7 +5,7 @@ import * as AuthSession from "expo-auth-session";
 import Constants from "expo-constants";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
-import { Pressable, StyleSheet, Text } from "react-native";
+import { Platform, Pressable, StyleSheet, Text } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { authErrorMessage } from "@/constants/auth";
 import { auth, fonts } from "@/constants/theme";
@@ -47,9 +47,10 @@ export function GoogleButton({ onError, disabled }: GoogleButtonProps) {
   const clerk = useClerk();
   const [busy, setBusy] = useState(false);
 
-  // Android opens a Custom Tab much faster from a warmed browser process; a
-  // no-op elsewhere.
+  // Android opens a Custom Tab much faster from a warmed browser process. A
+  // no-op on iOS, but unavailable on web, where both calls reject.
   useEffect(() => {
+    if (Platform.OS === "web") return;
     void WebBrowser.warmUpAsync();
     return () => {
       void WebBrowser.coolDownAsync();
