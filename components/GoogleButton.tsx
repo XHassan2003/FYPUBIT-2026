@@ -1,10 +1,15 @@
+import { useClerk } from "@clerk/expo";
 import { useSSO } from "@clerk/expo/experimental";
+import { isRunningInExpoGo } from "expo";
+import * as AuthSession from "expo-auth-session";
+import Constants from "expo-constants";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { authErrorMessage } from "@/constants/auth";
 import { auth, fonts } from "@/constants/theme";
+import { watchForSession } from "@/hooks/watchForSession";
 import { AuthSpinner } from "./AuthLayout";
 
 /**
@@ -19,6 +24,17 @@ import { AuthSpinner } from "./AuthLayout";
  * redirect URL allow-listed, before this does anything. See the README.
  */
 
+/**
+ * Where the browser sends the person back to. Expo Go can only open its own
+ * `exp://` address; since SDK 58 `makeRedirectUri` hands back the installed
+ * app's `stylistapp://` there, which leaves the browser stuck on Google's page.
+ */
+function returnAddress() {
+  const host = Constants.expoConfig?.hostUri;
+  if (isRunningInExpoGo() && host) return `exp://${host}/--/sso-callback`;
+  return AuthSession.makeRedirectUri({ path: "sso-callback" });
+}
+
 interface GoogleButtonProps {
   /** Reported to the screen so it renders in the same slab as form errors. */
   onError: (message: string | null) => void;
@@ -28,6 +44,7 @@ interface GoogleButtonProps {
 
 export function GoogleButton({ onError, disabled }: GoogleButtonProps) {
   const { startSSOFlow } = useSSO();
+  const clerk = useClerk();
   const [busy, setBusy] = useState(false);
 
   // Android opens a Custom Tab much faster from a warmed browser process; a
@@ -47,7 +64,12 @@ export function GoogleButton({ onError, disabled }: GoogleButtonProps) {
     setBusy(true);
 
     try {
-      const { createdSessionId, authSessionResult, signUp } = await startSSOFlow({ strategy: "oauth_google" });
+      const redirectUrl = returnAddress();
+      watchForSession(clerk);
+      const { createdSessionId, authSessionResult, signUp } = await startSSOFlow({
+        strategy: "oauth_google",
+        redirectUrl,
+      });
 
       // Backing out of the browser sheet is a decision, not a failure.
       if (authSessionResult?.type !== "success") return;

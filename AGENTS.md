@@ -1,9 +1,9 @@
 # Expo HAS CHANGED
 
-Read the exact versioned docs at https://docs.expo.dev/versions/v57.0.0/ before writing any code.
+Read the exact versioned docs at https://docs.expo.dev/versions/v58.0.0/ before writing any code.
 
-This project moved 54 → 55 → 56 → 57 in one go. Anything you remember about
-SDK 54 is three releases stale, and two of those releases were breaking:
+This project moved 54 → 55 → 56 → 57 in one go, then to 58. Anything you
+remember about SDK 54 is four releases stale, and several were breaking:
 
 - **SDK 55** removed `newArchEnabled` and `edgeToEdgeEnabled` from app.json.
   The legacy architecture is gone and edge-to-edge is mandatory, so neither is
@@ -19,3 +19,8 @@ SDK 54 is three releases stale, and two of those releases were breaking:
 - **SDK 56** also enabled the React Compiler lint rules. See `eslint.config.js`
   for which are off and why: `react-hooks/immutability` is wrong for Reanimated
   shared values, and `set-state-in-effect` is a warning with real work behind it.
+- **SDK 58** (React Native 0.88) changed what a custom tab bar receives:
+  `navigation` is gone. Use `emitter.emit` for `tabPress` and
+  `navigateToTab(route.key)` to switch.
+- **SDK 58** made `File.write()` in `expo-file-system` asynchronous. `await` it.
+- **RN 0.88** types `Image.resolveAssetSource()` as possibly `undefined`.

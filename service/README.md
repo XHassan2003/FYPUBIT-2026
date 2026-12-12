@@ -597,8 +597,8 @@ stable. See `db.py`, `db_models.py`.
 pytest
 ```
 
-From this folder, with the dev dependencies installed. 189 tests in about five
-seconds — there is no reason not to run them before pushing.
+From this folder, with the dev dependencies installed. 191 tests in under half a
+minute — there is no reason not to run them before pushing.
 `tests/test_wardrobe.py` runs against an in-memory SQLite database, not
 Supabase, so the suite needs no `DATABASE_URL` and spends nothing.
 
@@ -695,6 +695,7 @@ tests/test_vision.py     the checking around Gemini — no test here calls it
 tests/test_tryon.py      the guards around the try-on model, and the request sent —
                          no test here calls fal; the happy path is stubbed
                          because a suite that spent money per run would be a trap
+tests/test_db.py         an unreachable database gives 503, not a dead service
 tests/test_auth.py       Clerk token verification, against a throwaway keypair —
                          no test here touches a real JWKS endpoint
 tests/test_wardrobe.py   the /wardrobe contract, over an in-memory SQLite

@@ -47,7 +47,7 @@ const INDICATOR_V_INSET = 4;
 const BAR_RADIUS = 34;
 const INDICATOR_RADIUS = 24;
 
-function AtelierTabBar({ state, navigation }: TabBarProps) {
+function AtelierTabBar({ state, emitter, navigateToTab }: TabBarProps) {
   const insets = useSafeAreaInsets();
 
   // The tabs are no longer equal-width — the raised button takes a fixed slot
@@ -79,8 +79,8 @@ function AtelierTabBar({ state, navigation }: TabBarProps) {
     const route = state.routes.find((candidate) => candidate.name === name);
     if (!route) return;
 
-    const event = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-    if (activeName !== name && !event.defaultPrevented) navigation.navigate(name);
+    const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
+    if (activeName !== name && !event.defaultPrevented) navigateToTab(route.key);
   };
 
   const measure = (name: string) => (event: LayoutChangeEvent) => {

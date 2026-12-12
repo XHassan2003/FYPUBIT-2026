@@ -160,17 +160,38 @@ export interface MatchResult {
   scoredOffline: boolean;
 }
 
+/** What an account owns, and exactly what GET and PUT /wardrobe carry. */
+export interface WardrobeBlob {
+  items: WardrobeItem[];
+  outfits: Outfit[];
+  profile: Profile;
+}
+
 /**
  * The slice written to disk. Only data — the actions are rebuilt on every
  * launch, and persisting them would freeze today's implementations into
  * storage.
  */
-type PersistedWardrobe = Pick<WardrobeState, "items" | "outfits" | "profile">;
+type PersistedWardrobe = Pick<WardrobeState, "items" | "outfits" | "profile" | "ownerId" | "syncBase">;
+
+export const DEFAULT_PROFILE: Profile = {
+  name: "Hassan",
+  // Ink, matching the palette. Data rather than chrome — it travels with
+  // the profile, so it stays a literal here alongside the garment colours.
+  avatarColor: "#15120E",
+  styleTags: ["Minimal", "Tailored", "Warm neutrals"],
+  measurements: { height: "5'6\"", chest: "34\"", waist: "27\"", hips: "38\"", shoeSize: "8" },
+  preferences: { notifications: true, useMetric: false, includeAccessories: true },
+};
 
 interface WardrobeState {
   items: WardrobeItem[];
   outfits: Outfit[];
   profile: Profile;
+  /** The account the three fields above belong to. */
+  ownerId?: string;
+  /** The last version this device and the server agreed on — see wardrobeMerge.ts. */
+  syncBase?: WardrobeBlob;
   addItem: (item: Omit<WardrobeItem, "id">) => void;
   removeItem: (id: string) => void;
   toggleFavorite: (id: string) => void;
@@ -510,15 +531,7 @@ export const useWardrobe = create<WardrobeState>()(
     (set, get) => ({
       items: [],
       outfits: [],
-      profile: {
-        name: "Hassan",
-        // Ink, matching the palette. Data rather than chrome — it travels with
-        // the profile, so it stays a literal here alongside the garment colours.
-        avatarColor: "#15120E",
-        styleTags: ["Minimal", "Tailored", "Warm neutrals"],
-        measurements: { height: "5'6\"", chest: "34\"", waist: "27\"", hips: "38\"", shoeSize: "8" },
-        preferences: { notifications: true, useMetric: false, includeAccessories: true },
-      },
+      profile: DEFAULT_PROFILE,
 
       addItem: (item) =>
         set((state) => ({
@@ -649,7 +662,13 @@ export const useWardrobe = create<WardrobeState>()(
       // Bump this and extend `migrate` when the persisted shape changes, so an
       // installed app doesn't rehydrate into a state its code no longer expects.
       version: 4,
-      partialize: (state) => ({ items: state.items, outfits: state.outfits, profile: state.profile }),
+      partialize: (state) => ({
+        items: state.items,
+        outfits: state.outfits,
+        profile: state.profile,
+        ownerId: state.ownerId,
+        syncBase: state.syncBase,
+      }),
       // v3 → v4: no more seed wardrobe at all — see `migrate`'s own doc comment
       // above, and LEGACY_SEED_IDS for exactly what it strips.
       migrate,

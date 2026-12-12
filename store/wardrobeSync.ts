@@ -1,23 +1,14 @@
 import { useAuth } from "@clerk/expo";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { File, UploadType } from "expo-file-system";
 import { useEffect, useRef } from "react";
 import { API_BASE_URL, IMAGE_UPLOAD_TIMEOUT_MS, WARDROBE_SYNC_TIMEOUT_MS } from "@/constants/api";
-import { Outfit, Profile, useWardrobe, WardrobeItem } from "./useWardrobe";
-
-/**
- * The account's whole wardrobe, in one piece — exactly what zustand's
- * `persist` already treats as one unit (see PersistedWardrobe in
- * useWardrobe.ts). GET and PUT /wardrobe both speak this shape.
- */
-interface WardrobeBlob {
-  items: WardrobeItem[];
-  outfits: Outfit[];
-  profile: Profile;
-}
+import { DEFAULT_PROFILE, useWardrobe, WardrobeBlob, WardrobeItem } from "./useWardrobe";
+import { mergeWardrobe, same, withoutNulls } from "./wardrobeMerge";
 
 /**
  * How long a run of store mutations (adding a few items, toggling several
- * favourites) is allowed to settle before it becomes one PUT rather than
+ * favourites) is allowed to settle before it becomes one sync rather than
  * one per change.
  */
 const SYNC_DEBOUNCE_MS = 2500;
@@ -31,11 +22,9 @@ type PullOutcome =
  * Ask the service for this account's synced wardrobe.
  *
  * "not-found" and "unreachable" are kept apart on purpose: only a genuine
- * 404 means "this account has never synced, so local storage is the seed of
- * its server record." A network failure must not be read the same way — the
- * caller stays on local storage and tries again on the next launch or
- * mutation instead of risking a push built on a request that never actually
- * reached the server.
+ * 404 means "this account has no server record." After a network failure
+ * nothing may be pushed, because a push replaces the whole record and this
+ * device does not know what is in it.
  */
 export async function pullWardrobe(token: string): Promise<PullOutcome> {
   if (!API_BASE_URL) return { status: "unreachable" };
@@ -66,13 +55,7 @@ export async function pullWardrobe(token: string): Promise<PullOutcome> {
   }
 }
 
-/**
- * Replace the account's wardrobe with this device's, in full.
- *
- * Whole-blob, last-write-wins — there is no merge on either side. A failure
- * here is not surfaced to the UI: the next mutation schedules another push,
- * so a sleeping laptop costs a stale server copy, not a broken screen.
- */
+/** Replace the account's server record with `blob`, in full. */
 export async function pushWardrobe(token: string, blob: WardrobeBlob): Promise<boolean> {
   if (!API_BASE_URL) return false;
 
@@ -90,7 +73,7 @@ export async function pushWardrobe(token: string, blob: WardrobeBlob): Promise<b
     if (!response.ok) throw new Error(`Wardrobe push responded ${response.status}`);
     return true;
   } catch (error) {
-    console.warn("[stylist] wardrobe push failed, will retry on the next change:", error);
+    console.warn("[stylist] wardrobe push failed, will retry on the next sync:", error);
     return false;
   } finally {
     clearTimeout(timeout);
@@ -142,13 +125,7 @@ async function uploadImage(token: string, localUri: string): Promise<string | nu
 
 /**
  * Upload any garment photo that has never left the device, and rewrite the
- * item to point at the result.
- *
- * Only `file://` values are touched — the seed wardrobe's `https://` photos
- * and whatever the bulk import tool wrote are left exactly as they are. This
- * runs before every push, so it carries up both a photo added moments ago
- * and one that was already sitting in AsyncStorage from before this feature
- * existed.
+ * item to point at the result. Only `file://` values are touched.
  */
 export async function backfillImages(
   token: string,
@@ -182,124 +159,184 @@ export async function backfillImages(
   return { items: next, changed };
 }
 
-/**
- * Backfill whatever photos are still local-only, then push the wardrobe.
- * Shared by the initial reconcile's "not-found" branch and every later
- * mutation, so there is exactly one place that decides what a push contains.
- */
-async function backfillAndPush(token: string): Promise<void> {
+function snapshot(): WardrobeBlob {
   const { items, outfits, profile } = useWardrobe.getState();
-  const backfilled = await backfillImages(token, items);
+  return { items, outfits, profile };
+}
 
-  // Persisted through the store's own AsyncStorage `persist`, not a second
-  // write path — this is the only place a remote image URL is saved back.
-  if (backfilled.changed) useWardrobe.setState({ items: backfilled.items });
+const stashKey = (userId: string) => `stylist-wardrobe:account:${userId}`;
 
-  await pushWardrobe(token, { items: backfilled.items, outfits, profile });
+async function switchAccount(userId: string | null): Promise<void> {
+  const { ownerId, syncBase } = useWardrobe.getState();
+  if (ownerId === (userId ?? undefined)) return;
+
+  // Put the outgoing account's wardrobe aside first, unsynced changes included.
+  if (ownerId) {
+    await AsyncStorage.setItem(stashKey(ownerId), JSON.stringify({ ...snapshot(), syncBase }));
+  }
+
+  const stored = userId ? await AsyncStorage.getItem(stashKey(userId)) : null;
+
+  if (stored) {
+    useWardrobe.setState({ ...JSON.parse(stored), ownerId: userId });
+  } else if (!ownerId && userId) {
+    // Unclaimed data: a fresh install, or one from before accounts were recorded.
+    useWardrobe.setState({ ownerId: userId });
+  } else {
+    useWardrobe.setState({
+      items: [],
+      outfits: [],
+      profile: DEFAULT_PROFILE,
+      syncBase: undefined,
+      ownerId: userId ?? undefined,
+    });
+  }
+}
+
+let switching: Promise<void> = Promise.resolve();
+
+/**
+ * Make the local wardrobe the one belonging to `userId` (null when signed out),
+ * so one account can never see or upload another's.
+ */
+export function activateAccount(userId: string | null): Promise<void> {
+  switching = switching
+    .then(() => switchAccount(userId))
+    .catch((error) => console.warn("[stylist] could not switch wardrobes:", error));
+  return switching;
+}
+
+/**
+ * One full round: pull, merge, upload photos, push.
+ *
+ * Every trigger runs all of it, so nothing is ever pushed without first seeing
+ * what the server holds. The store can change (or change hands) during any
+ * `await`, so the owner is re-checked after each one and results are applied to
+ * the state as it is *then*, never to an earlier copy.
+ */
+export async function syncWardrobe(token: string, userId: string): Promise<void> {
+  const stale = () => useWardrobe.getState().ownerId !== userId;
+  if (stale()) return;
+
+  const outcome = await pullWardrobe(token);
+  if (outcome.status === "unreachable" || stale()) return;
+
+  const server = outcome.status === "found" ? withoutNulls(outcome.blob) : undefined;
+
+  // No record (a new account, or a rebuilt database) means there is nothing to
+  // merge with, and local is pushed as it is.
+  if (server) {
+    const local = snapshot();
+    const merged = mergeWardrobe(useWardrobe.getState().syncBase, local, server);
+    if (!same(merged, local)) useWardrobe.setState(merged);
+  }
+
+  const { items: before } = useWardrobe.getState();
+  const { items: after, changed } = await backfillImages(token, before);
+  if (stale()) return;
+
+  if (changed) {
+    // Patch photo by photo: items may have been added or removed meanwhile.
+    const uploaded = new Map(after.filter((item, i) => item !== before[i]).map((item) => [item.id, item.image]));
+    useWardrobe.setState((state) => ({
+      items: state.items.map((item) =>
+        uploaded.has(item.id) && item.image?.startsWith("file://") ? { ...item, image: uploaded.get(item.id) } : item
+      ),
+    }));
+  }
+
+  const next = snapshot();
+  if (server && same(next, server)) {
+    useWardrobe.setState({ syncBase: next });
+    return;
+  }
+
+  if ((await pushWardrobe(token, next)) && !stale()) useWardrobe.setState({ syncBase: next });
+}
+
+function hydrated(): Promise<void> {
+  if (useWardrobe.persist.hasHydrated()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const unsubscribe = useWardrobe.persist.onFinishHydration(() => {
+      unsubscribe();
+      resolve();
+    });
+  });
 }
 
 /**
  * Wires the local wardrobe to the signed-in account. Call once, near the
  * root of the app — see app/_layout.tsx.
  *
- * Offline-first throughout: AsyncStorage (already wired in useWardrobe.ts)
- * stays the source of truth for a device with no reachable service, exactly
- * as it is today. This hook only adds a layer on top — pull once per
- * sign-in, push after every change — and every network call in it degrades
- * to "do nothing, try again later" rather than breaking a screen.
+ * Offline-first throughout: the app works from AsyncStorage, and a sync that
+ * cannot reach the service changes nothing and is retried on the next change
+ * or launch.
  */
 export function useWardrobeSync(): void {
   const { isLoaded, isSignedIn, userId, getToken } = useAuth();
 
-  // Which account has already run the initial pull-or-push reconcile this
-  // app session. Mutations are not pushed until their own account has been
-  // reconciled — otherwise the reconcile's own `setState` calls (adopting
-  // the server's wardrobe, or rewriting a backfilled image) would trigger a
-  // premature push of a wardrobe that has not been decided yet.
-  const reconciledFor = useRef<string | null>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pushInFlight = useRef(false);
+  // Held in a ref so a new function identity from Clerk does not restart the sync.
+  const getTokenRef = useRef(getToken);
+  useEffect(() => {
+    getTokenRef.current = getToken;
+  });
 
   useEffect(() => {
-    if (!isLoaded || !isSignedIn || !userId) return;
-    if (reconciledFor.current === userId) return;
+    if (!isLoaded) return;
 
-    let cancelled = false;
+    const account = isSignedIn && userId ? userId : null;
+    let stopped = false;
+    let running = false;
+    let again = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let unsubscribe: (() => void) | undefined;
+
+    const sync = async (id: string) => {
+      // A change that arrives mid-sync is remembered, not dropped.
+      if (running) {
+        again = true;
+        return;
+      }
+      running = true;
+      try {
+        do {
+          again = false;
+          const token = await getTokenRef.current();
+          if (!token || stopped) return;
+          await syncWardrobe(token, id);
+        } while (again && !stopped);
+      } catch (error) {
+        console.warn("[stylist] wardrobe sync failed:", error);
+      } finally {
+        running = false;
+      }
+    };
 
     (async () => {
-      if (!useWardrobe.persist.hasHydrated()) {
-        await new Promise<void>((resolve) => {
-          const unsubscribe = useWardrobe.persist.onFinishHydration(() => {
-            unsubscribe();
-            resolve();
-          });
-        });
-      }
-      if (cancelled) return;
+      await hydrated();
+      await activateAccount(account);
+      if (stopped || !account) return;
 
-      const token = await getToken();
-      if (!token || cancelled) return;
+      // Subscribed before the first sync, so changes made during it are seen.
+      unsubscribe = useWardrobe.subscribe((state, previous) => {
+        if (
+          state.items === previous.items &&
+          state.outfits === previous.outfits &&
+          state.profile === previous.profile
+        ) {
+          return;
+        }
+        clearTimeout(timer);
+        timer = setTimeout(() => sync(account), SYNC_DEBOUNCE_MS);
+      });
 
-      const outcome = await pullWardrobe(token);
-      if (cancelled) return;
-
-      if (outcome.status === "found") {
-        // The server wins outright once a record exists — see
-        // wardrobeSync's own reasoning in the project plan: it is, by
-        // definition, the union of everything ever pushed for this
-        // account, so preferring it needs no field-by-field merge.
-        useWardrobe.setState({
-          items: outcome.blob.items,
-          outfits: outcome.blob.outfits,
-          profile: outcome.blob.profile,
-        });
-      } else if (outcome.status === "not-found") {
-        // Nothing to adopt — this device's local wardrobe becomes the seed
-        // of the account's server record instead of being overwritten by
-        // an empty one.
-        await backfillAndPush(token);
-      }
-      // "unreachable": stay on local storage, exactly as before this hook
-      // existed. The next launch or mutation tries again.
-
-      if (!cancelled) reconciledFor.current = userId;
+      await sync(account);
     })();
 
     return () => {
-      cancelled = true;
+      stopped = true;
+      clearTimeout(timer);
+      unsubscribe?.();
     };
-  }, [isLoaded, isSignedIn, userId, getToken]);
-
-  useEffect(() => {
-    if (!isSignedIn || !userId) return;
-
-    const runSync = () => {
-      if (pushInFlight.current) return;
-      pushInFlight.current = true;
-
-      (async () => {
-        try {
-          const token = await getToken();
-          if (token) await backfillAndPush(token);
-        } finally {
-          pushInFlight.current = false;
-        }
-      })();
-    };
-
-    const scheduleSync = () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-      debounceRef.current = setTimeout(runSync, SYNC_DEBOUNCE_MS);
-    };
-
-    const unsubscribe = useWardrobe.subscribe(() => {
-      if (reconciledFor.current !== userId) return;
-      scheduleSync();
-    });
-
-    return () => {
-      unsubscribe();
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, [isSignedIn, userId, getToken]);
+  }, [isLoaded, isSignedIn, userId]);
 }

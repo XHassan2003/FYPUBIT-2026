@@ -164,7 +164,7 @@ def render(items: list[dict]) -> str:
             if item.get(key) is not None
         )
         occasions = json.dumps(item["occasions"])
-        image = f'RNImage.resolveAssetSource(require("@/assets/images/wardrobe/{item["file"]}")).uri'
+        image = f'RNImage.resolveAssetSource(require("@/assets/images/wardrobe/{item["file"]}"))!.uri'
         lines.append(f"  {{ {fields}, occasions: {occasions}, image: {image} }},")
 
     lines += ["];", ""]

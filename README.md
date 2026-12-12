@@ -15,7 +15,7 @@ app to local storage rather than breaking it. It needs your own Supabase
 project's credentials in `service/.env` to actually run; see
 [Account sync](#account-sync) and [Status](#status) for what that leaves.
 
-Built with Expo SDK 57, expo-router, TypeScript, zustand and Clerk; the service
+Built with Expo SDK 58, expo-router, TypeScript, zustand and Clerk; the service
 is Python, FastAPI and SQLModel. See [service/README.md](service/README.md).
 
 ---
@@ -95,6 +95,12 @@ API, matching the `signIn.password()` / `finalize()` calls the email flow
 already uses. It activates the session itself, so nothing navigates from the
 button — `app/_layout.tsx` is watching `isSignedIn` and moves on its own.
 
+**Expo Go on SDK 58 needs two workarounds,** both in place. The return address
+is set to Expo Go's own `exp://` one, because `makeRedirectUri` now gives the
+installed app's `stylistapp://`, which Expo Go cannot open. And the Android
+browser does not always report back, so `hooks/watchForSession.ts` asks Clerk
+every few seconds until the session appears.
+
 Two things will bite whoever sets this up fresh:
 
 - **Username must not be required.** Google never supplies one, so a required
@@ -147,13 +153,14 @@ npm test
 ```
 
 `npm test` is Jest, through the `jest-expo` preset so React Native and Expo
-modules resolve the way they do on a device. Three suites:
+modules resolve the way they do on a device. Four suites:
 `store/__tests__/useTryOn.test.ts` covers the photo check on step three of the
 try-on flow; `store/__tests__/useWardrobe.test.ts` covers the migration that
 strips the old seed wardrobe's ids off an already-installed device (see
 "Account sync"); `store/__tests__/wardrobeSync.test.ts` covers the sync layer
 degrading to a fallback rather than throwing when the service or Supabase is
-unreachable. All three are pure logic sitting in front of a paid API call or a
+unreachable; `store/__tests__/wardrobeAccounts.test.ts` covers accounts,
+offline changes and uploads against a fake server. All are logic sitting in front of a paid API call or a
 network round trip, and exactly the kind of thing that breaks quietly. The
 Python service has its own suite; see
 [service/README.md](service/README.md#tests).
@@ -199,9 +206,11 @@ data/colorSeasons.ts     four seasonal palettes, the quiz questions, computeSeas
 store/useWardrobe.ts     zustand + persist — items, outfits, profile, suggestOutfit(), matchItemToProfile()
 store/useTryOn.ts        the try-on in progress — shared by Home and the flow, not persisted
 store/wardrobeSync.ts    pulls the account's wardrobe on sign-in, pushes local changes — see Account sync
+store/wardrobeMerge.ts   the three-way merge between this phone and the server
 store/__tests__/useTryOn.test.ts  the photo check on step three, both sides of every threshold
 store/__tests__/useWardrobe.test.ts  the migration that strips the old seed wardrobe's ids
 store/__tests__/wardrobeSync.test.ts  pull/push degrading to a fallback rather than throwing
+store/__tests__/wardrobeAccounts.test.ts  accounts, offline changes and uploads never lose or mix data
 jest.setup.js            stands in for the native modules Jest has no device for
 hooks/useDisplayName.ts  Clerk's name for the Style greeting and the Profile heading
 hooks/useGarmentAnalysis.ts  pick, resize and read a garment photo
@@ -422,27 +431,24 @@ without touching how AsyncStorage persistence already works: `useWardrobeSync()`
 (called once, from `app/_layout.tsx`) pulls the signed-in account's wardrobe
 from the service on sign-in and pushes local changes back afterward, debounced.
 
-**Offline-first, deliberately.** AsyncStorage stays exactly what it was — the
-source of truth for a device that cannot reach the service — and every call in
-`wardrobeSync.ts` degrades to "do nothing, try again later" on failure, the
-same contract `fetchOutfit`/`fetchMatch` already keep. A laptop that is asleep
-costs a stale server copy, never a broken screen.
+**Offline-first, deliberately.** The app always works from AsyncStorage. A sync
+that cannot reach the service changes nothing and is tried again at the next
+change or launch (not the moment the service comes back).
 
-**The first sync per account never discards what was already there.** A `GET
-/wardrobe` that comes back `404` means "this account has never synced," not
-"empty" — the app reads that as permission to push the local wardrobe up
-rather than overwrite it with nothing. Once a server record exists, later
-sign-ins prefer it outright: no field-by-field merge, the same last-write-wins
-rule every debounced push already implies.
+**Every sync pulls before it pushes, and merges three ways.** The device keeps
+the last version it and the server agreed on. Comparing both sides with it
+tells "added here" from "deleted there", so changes made offline, including
+deletions, survive, as do another device's (`store/wardrobeMerge.ts`). If both
+changed the same entry, this device wins. A `404` means there is no server
+record, and the local wardrobe is pushed.
 
-⚠️ **That "server wins outright" rule has one narrow, known edge.** A push
-is debounced roughly 2.5 seconds after a change. Add an item, then force-quit
-the app inside that window, and the push never fires — nothing is running to
-fire it. The next launch's sync sees a server record that predates the item
-and adopts it, so the item that was never pushed is silently gone. Same
-category of tradeoff as the offline-device case above, just a shorter window;
-left this way deliberately rather than adding a field-by-field merge for one
-narrow case, but worth knowing before it looks like data loss during a demo.
+**Each account has its own copy on the phone.** Signing out puts the wardrobe
+aside, unsynced changes included, and the next account starts from its own.
+
+Two limits, both one-time and only on an install that predates this: the first
+account to sign in claims whatever wardrobe was already on the phone, and its
+first sync keeps entries from both sides, so something deleted elsewhere can
+reappear once.
 
 **Garment photos sync too.** A photo added on-device starts as a local
 `file://` path, same as always. `wardrobeSync.ts` uploads any such image to
@@ -506,8 +512,8 @@ Done:
   bucket both live on Supabase's infrastructure, not this laptop, so the
   account's wardrobe and photos persist independent of whether this machine
   is even on. (The API layer that reads and writes them is a separate
-  question — see "Left".) Wired and covered by both test suites (189 passing
-  in `service/`, 26 in the app), and **verified end to end on a physical
+  question — see "Left".) Wired and covered by both test suites (191 passing
+  in `service/`, 33 in the app), and **verified end to end on a physical
   device in Expo Go**: signed in,
   added a garment with its own photo, and watched both the item and the
   uploaded photo show up in Supabase's table editor and Storage browser —

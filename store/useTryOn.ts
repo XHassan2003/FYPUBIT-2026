@@ -65,7 +65,7 @@ import { useWardrobe } from "./useWardrobe";
  */
 export const TRY_ON_DEMO_PHOTO = RNImage.resolveAssetSource(
   require("@/assets/images/editorial/try-on-sample.jpg")
-).uri;
+)!.uri;
 
 /**
  * Garment images do not need to be large. The model reads them for colour, cut
@@ -390,7 +390,8 @@ export const useTryOn = create<TryOnState>()((set, get) => {
       // is a file that some share targets refuse to open.
       const file = new File(Paths.cache, `atelier-look-${Date.now()}.${extensionFor(outcome.mimeType)}`);
       file.create({ overwrite: true });
-      file.write(outcome.image, { encoding: "base64" });
+      // Asynchronous since SDK 58: the result screen must not open a half-written file.
+      await file.write(outcome.image, { encoding: "base64" });
 
       set({ result: file.uri, resultMimeType: outcome.mimeType, status: "ready" });
       return file.uri;
