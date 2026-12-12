@@ -15,6 +15,7 @@ import { MatchResult, useWardrobe } from "@/store/useWardrobe";
 import { Button } from "./Button";
 import { GarmentThumb } from "./GarmentThumb";
 import { Sheet } from "./Sheet";
+import { HangerIcon } from "@/components/HangerIcon";
 
 interface ItemSheetProps {
   item: WardrobeItem | null;
@@ -167,7 +168,7 @@ export function ItemSheet({ item, onClose }: ItemSheetProps) {
                       label={checking ? "Analysing…" : "Check if it matches me"}
                       onPress={runMatch}
                       disabled={checking}
-                      icon={<Ionicons name="sparkles-outline" size={14} color={colors.paper} />}
+                      icon={<HangerIcon size={14} color={colors.paper} />}
                     />
                   </View>
                 )}

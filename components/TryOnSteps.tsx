@@ -20,6 +20,7 @@ import { Button } from "./Button";
 import { Chip } from "./Chip";
 import { EmptyState } from "./EmptyState";
 import { GarmentThumb } from "./GarmentThumb";
+import { HangerIcon } from "@/components/HangerIcon";
 
 /**
  * The try-on's five steps.
@@ -459,7 +460,7 @@ export function ConfirmStep({
         <Button
           label="Try it on"
           onPress={onGenerate}
-          icon={<Ionicons name="sparkles-outline" size={14} color={colors.paper} />}
+          icon={<HangerIcon size={14} color={colors.paper} />}
         />
       </View>
 
@@ -738,7 +739,7 @@ export function ResultStep({
 
         <View style={styles.resultRow}>
           {[
-            { label: "Another outfit", icon: "sparkles-outline" as const, onPress: onAnotherOutfit },
+            { label: "Another outfit", icon: "hanger" as const, onPress: onAnotherOutfit },
             { label: "Change photo", icon: "camera-outline" as const, onPress: onChangePhoto },
             { label: "Share", icon: "share-outline" as const, onPress: onShare },
           ].map(({ label, icon, onPress }, index) => (
@@ -749,7 +750,11 @@ export function ResultStep({
               accessibilityLabel={label}
               style={({ pressed }) => [styles.resultAction, index > 0 && styles.resultActionDivided, pressed && styles.pressed]}
             >
-              <Ionicons name={icon} size={15} color={paperAlpha.a85} />
+              {icon === "hanger" ? (
+                <HangerIcon size={15} color={paperAlpha.a85} />
+              ) : (
+                <Ionicons name={icon} size={15} color={paperAlpha.a85} />
+              )}
               <Text style={styles.resultActionLabel}>{label}</Text>
             </Pressable>
           ))}

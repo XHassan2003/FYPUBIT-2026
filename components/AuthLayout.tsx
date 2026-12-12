@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { CircleAlertIcon, EyeIcon, EyeOffIcon, LoaderCircleIcon, SparklesIcon } from "lucide-react-native";
+import { CircleAlertIcon, EyeIcon, EyeOffIcon, LoaderCircleIcon } from "lucide-react-native";
 import { ReactNode, useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -24,6 +24,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { auth, fonts, spacing } from "@/constants/theme";
+import { HangerIcon } from "@/components/HangerIcon";
 
 /**
  * Everything the two auth screens need lives here: the editorial shell, the
@@ -93,7 +94,7 @@ export function AuthLayout({
               <Animated.View entering={FadeInDown.duration(550).delay(60)} style={styles.intro}>
                 {badge ? (
                   <View style={styles.badge}>
-                    <SparklesIcon size={11} strokeWidth={1.7} color={auth.clay} />
+                    <HangerIcon size={12} color={auth.clay} />
                     <Text style={styles.badgeLabel}>{badge}</Text>
                   </View>
                 ) : null}

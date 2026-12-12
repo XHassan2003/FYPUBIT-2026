@@ -188,7 +188,7 @@ app/_layout.tsx          fonts, storage, Clerk, and the signed-in/signed-out rou
 app/(auth)/              sign-in and sign-up, reachable only while signed out
 app/sso-callback.tsx     the Google redirect's landing route — outside both guards
 app/try-on.tsx           Virtual try-on — the five steps, in order
-app/(tabs)/_layout.tsx   tab bar — four tabs around the raised try-on button
+app/(tabs)/_layout.tsx   tab bar — a floating pill with try-on raised from its middle
 app/(tabs)/index.tsx     Home     — try-on landing: hero, the two steps, piece rail, last look
 app/(tabs)/style.tsx     Style    — hero, occasion chips, look rail, Colour DNA, stats
 app/(tabs)/wardrobe.tsx  Wardrobe — filters, 2-col masonry, add button, long-press delete
@@ -477,7 +477,7 @@ Done:
 
 - All seven screens plus the try-on flow, wired to the shared store
 - Virtual try-on moved to the centre of the app: Home is the landing, and the
-  tab bar's raised button opens it from anywhere
+  tab bar's middle tab opens it from anywhere
 - Virtual try-on moved off Gemini onto a purpose-built try-on model, now
   **FASHN v1.6** — only the garment region is regenerated, so the wearer's face,
   hair, pose and background survive. Run end to end against fal on real

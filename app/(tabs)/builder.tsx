@@ -11,6 +11,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { colors, gutter, inkAlpha, paperAlpha, spacing, type } from "@/constants/theme";
 import { Category, WardrobeItem } from "@/data/wardrobe";
 import { useWardrobe } from "@/store/useWardrobe";
+import { HangerIcon } from "@/components/HangerIcon";
 
 const STAGE = require("@/assets/images/editorial/builder-stage.jpg");
 
@@ -124,7 +125,7 @@ export default function BuilderScreen() {
                 params: { item: wearable[0]?.id },
               })
             }
-            icon={<Ionicons name="sparkles-outline" size={14} color={colors.ink} />}
+            icon={<HangerIcon size={14} color={colors.ink} />}
           />
           {chosen.length > 0 && wearable.length === 0 ? (
             <Text style={[type.small, styles.tryOnNote]}>

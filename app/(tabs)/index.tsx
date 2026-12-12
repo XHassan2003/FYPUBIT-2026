@@ -12,6 +12,7 @@ import { canTryOn, WardrobeItem } from "@/data/wardrobe";
 import { useDisplayName } from "@/hooks/useDisplayName";
 import { useTryOn } from "@/store/useTryOn";
 import { useWardrobe } from "@/store/useWardrobe";
+import { HangerIcon } from "@/components/HangerIcon";
 
 /**
  * Home's own hero. Currently a copy of the Style tab's photograph, standing in
@@ -103,7 +104,7 @@ export default function HomeScreen() {
               accessibilityRole="button"
               style={({ pressed }) => [styles.heroButton, pressed && styles.pressed]}
             >
-              <Ionicons name="sparkles-outline" size={15} color={colors.ink} />
+              <HangerIcon size={15} color={colors.ink} />
               <Text style={styles.heroButtonLabel}>Try it on</Text>
               <Ionicons name="arrow-forward" size={14} color={colors.ink} />
             </Pressable>
@@ -221,7 +222,7 @@ export default function HomeScreen() {
           accessibilityRole="button"
           style={({ pressed }) => [styles.ctaButton, pressed && styles.pressed]}
         >
-          <Ionicons name="sparkles-outline" size={15} color={colors.paper} />
+          <HangerIcon size={15} color={colors.paper} />
           <Text style={styles.ctaLabel}>See yourself in it</Text>
         </Pressable>
         <Text style={[type.small, styles.ctaNote]}>

@@ -41,6 +41,10 @@ export const paperAlpha = {
   a95: "rgba(243, 240, 234, 0.95)",
 };
 
+export const emberAlpha = {
+  a35: "rgba(158, 75, 44, 0.35)",
+};
+
 // Gradient stop pairs for expo-linear-gradient. Both are the same trick: fade
 // a photograph into the paper ground so the type below it sits on nothing.
 export const gradients = {
@@ -73,6 +77,9 @@ export const radii = {
 // A single soft lift, used only where a surface genuinely floats (the sheet,
 // the avatar, the wardrobe confirm card).
 export const shadow = {
+  // `boxShadow` rather than `elevation`, for a soft tinted shadow on Android.
+  navBar: { boxShadow: "0 10px 28px -10px rgba(21, 18, 14, 0.28)" },
+  navButton: { boxShadow: "0 8px 20px -6px rgba(158, 75, 44, 0.55)" },
   lift: {
     shadowColor: "#15120E",
     shadowOffset: { width: 0, height: 18 },
