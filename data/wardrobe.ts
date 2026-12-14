@@ -32,23 +32,20 @@ export const CATEGORIES: Category[] = [
 export const OCCASIONS: Occasion[] = ["work", "casual", "date night", "workout", "formal"];
 
 /**
- * The categories virtual try-on can actually wear.
+ * The categories virtual try-on can wear: clothes, shoes and an accessory.
  *
- * The try-on model knows three: tops, bottoms and one-pieces. Shoes, bags and
- * jewellery are not categories it has, so there is no prompt or setting that
- * would make it try. `FASHN_CATEGORIES` in service/tryon.py is the same list on
- * the other side, and refuses anything missing from it before a generation is
- * paid for.
+ * `BODY_SLOTS` in service/tryon.py is the same list on the other side, and
+ * refuses anything missing from it before a generation is paid for. Shoes and
+ * accessories need the Nano Banana engine there; the older FASHN engine cannot
+ * fit them.
  *
  * Kept here rather than only in the service so the picker never offers a piece
- * the model will refuse. A wardrobe is still a wardrobe — `CATEGORIES` is
- * unchanged, and shoes and accessories go on being stored, styled and matched
- * everywhere else in the app.
+ * the model will refuse.
  */
 /** The subset of `Category` that try-on can wear. */
-export type TryOnCategory = "tops" | "bottoms" | "dresses" | "outerwear";
+export type TryOnCategory = Category;
 
-export const TRY_ON_CATEGORIES: TryOnCategory[] = ["tops", "bottoms", "dresses", "outerwear"];
+export const TRY_ON_CATEGORIES: TryOnCategory[] = CATEGORIES;
 
 /**
  * Whether this piece can be put on a photograph of someone.
@@ -64,25 +61,25 @@ export function canTryOn(item: WardrobeItem): boolean {
 }
 
 /** Which part of the body a garment occupies. */
-export type BodySlot = "upper" | "lower" | "whole";
+export type BodySlot = "upper" | "lower" | "whole" | "feet" | "extra";
 
 /**
  * The rule for what can be worn together, mirroring `BODY_SLOTS` in
  * service/tryon.py.
  *
- * `tops` and `outerwear` share a slot on purpose. The try-on model has one
- * upper-body category, so a shirt and a coat are not two layers to it — the
- * second pass would simply paint over the first, and the generation spent on
- * the shirt would vanish.
+ * `tops` and `outerwear` share a slot: one upper-body piece at a time. So do
+ * all accessories, which means a cap or glasses, not both.
  */
 export const BODY_SLOTS: Record<TryOnCategory, BodySlot> = {
   tops: "upper",
   outerwear: "upper",
   bottoms: "lower",
   dresses: "whole",
+  shoes: "feet",
+  accessories: "extra",
 };
 
-/** Undefined for a piece try-on cannot wear at all — shoes, accessories. */
+/** Undefined for a category try-on has no place for. */
 export function bodySlot(item: WardrobeItem): BodySlot | undefined {
   return BODY_SLOTS[item.category as TryOnCategory];
 }
@@ -95,7 +92,7 @@ export function bodySlot(item: WardrobeItem): BodySlot | undefined {
  *
  * - tapping a selected piece removes it
  * - a piece replaces anything already filling its part of the body
- * - a one-piece is worn alone, so it clears everything and everything clears it
+ * - a one-piece takes the place of a top and a bottom; shoes go with either
  *
  * Returns a new array; never mutates.
  */
@@ -106,12 +103,11 @@ export function toggleInOutfit(selected: WardrobeItem[], item: WardrobeItem): Wa
 
   const slot = bodySlot(item);
   if (slot === undefined) return selected;
-  if (slot === "whole") return [item];
+  const isSeparate = (other?: BodySlot) => other === "upper" || other === "lower";
+  const clashes = (other?: BodySlot) =>
+    other === slot || (slot === "whole" && isSeparate(other)) || (other === "whole" && isSeparate(slot));
 
-  return [
-    ...selected.filter((piece) => bodySlot(piece) !== slot && bodySlot(piece) !== "whole"),
-    item,
-  ];
+  return [...selected.filter((piece) => !clashes(bodySlot(piece))), item];
 }
 
 // Placeholder colour-pairing rules, not a model. suggestOutfit() leans on this

@@ -222,11 +222,11 @@ function describeOutfit(selected: WardrobeItem[]): string {
     const only = selected[0];
     return bodySlot(only) === "whole" ? `${only.name} — a whole look` : only.name;
   }
-  // Ordered for reading rather than for rendering: people say "shirt and
-  // trousers", while the service runs the trousers first.
-  const upper = selected.find((piece) => bodySlot(piece) === "upper");
-  const lower = selected.find((piece) => bodySlot(piece) === "lower");
-  return [upper?.name, lower?.name].filter(Boolean).join(" + ");
+  // Ordered for reading, head to foot, whatever order they were tapped in.
+  return (["whole", "upper", "lower", "feet", "extra"] as const)
+    .map((slot) => selected.find((piece) => bodySlot(piece) === slot)?.name)
+    .filter(Boolean)
+    .join(" + ");
 }
 
 export function ItemStep({
@@ -247,8 +247,8 @@ export function ItemStep({
         <Text style={[type.h1, styles.stepTitle]}>Choose your</Text>
         <Text style={[type.heroItalic, styles.stepTitleItalic]}>look.</Text>
         <Text style={[type.body, styles.stepBlurb]}>
-          Everything here is already yours. Pick a top and a bottom for a whole outfit, or
-          a single piece on its own.
+          Everything here is already yours. Pick a top, a bottom, shoes and one
+          accessory, or a single piece on its own.
         </Text>
       </View>
 
@@ -259,9 +259,8 @@ export function ItemStep({
         style={styles.filterScroll}
       >
         <Chip label="All" selected={filter === "all"} onPress={() => onFilter("all")} />
-        {/* Not CATEGORIES: shoes and accessories are outside what the try-on
-            model was trained on, so a chip for them would only ever lead to an
-            empty list. See TRY_ON_CATEGORIES. */}
+        {/* TRY_ON_CATEGORIES rather than CATEGORIES, so a chip only appears for
+            what the model can wear. */}
         {TRY_ON_CATEGORIES.map((category) => (
           <Chip
             key={category}
@@ -275,7 +274,7 @@ export function ItemStep({
       {items.length === 0 ? (
         <EmptyState
           title={`No ${filter === "all" ? "pieces" : filter} to try`}
-          message="Try-on needs a photograph to work from, and fits tops, bottoms and outerwear. Add a piece and it appears here."
+          message="Try-on needs a photograph to work from, and fits clothes, shoes and accessories. Add a piece and it appears here."
           actionLabel="Add a piece"
           onAction={onAddPiece}
           style={styles.empty}
@@ -442,17 +441,6 @@ export function ConfirmStep({
           </View>
         ))}
       </View>
-
-      {/* Said plainly, because it is the user's money. Each piece is a separate
-          pass through the model — a whole outfit costs and waits twice over,
-          and finding that out from the bill would be worse than reading it
-          here. */}
-      {items.length > 1 ? (
-        <Text style={[type.small, styles.confirmCost]}>
-          A full outfit is generated one piece at a time, so this takes about twice as long
-          as a single garment.
-        </Text>
-      ) : null}
 
       <Text style={[type.heroItalic, styles.confirmQuestion]}>Ready to see yourself in it?</Text>
 
@@ -1168,13 +1156,6 @@ const styles = StyleSheet.create({
   },
 
   confirmPiece: { marginBottom: spacing.md },
-  confirmCost: {
-    marginTop: spacing.lg,
-    maxWidth: 300,
-    alignSelf: "center",
-    textAlign: "center",
-    color: colors.smoke,
-  },
 
   generatingSlow: {
     marginTop: spacing.lg,

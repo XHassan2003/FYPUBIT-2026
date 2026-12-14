@@ -84,5 +84,18 @@ it("starts from the picked pieces, leaving out what try-on cannot wear", () => {
     piece("unphotographed", "outerwear", ""),
   ]);
 
-  expect(useTryOn.getState().itemIds).toEqual(["shirt", "jeans"]);
+  expect(useTryOn.getState().itemIds).toEqual(["shirt", "jeans", "boots"]);
+});
+
+it("wears one accessory at a time", () => {
+  useTryOn.getState().wear([piece("shirt", "tops"), piece("cap", "accessories"), piece("glasses", "accessories")]);
+  expect(useTryOn.getState().itemIds).toEqual(["shirt", "glasses"]);
+});
+
+it("swaps a top and bottom for a one-piece, keeping the shoes", () => {
+  useTryOn.getState().wear([piece("shirt", "tops"), piece("boots", "shoes"), piece("kameez", "dresses")]);
+  expect(useTryOn.getState().itemIds).toEqual(["boots", "kameez"]);
+
+  useTryOn.getState().wear([piece("kameez", "dresses"), piece("jeans", "bottoms"), piece("boots", "shoes")]);
+  expect(useTryOn.getState().itemIds).toEqual(["jeans", "boots"]);
 });

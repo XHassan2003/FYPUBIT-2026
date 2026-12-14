@@ -378,34 +378,30 @@ Three rules it follows, all worth keeping if the model behind it changes:
 Swapping in OpenCV and YOLO later is a change to `service/vision.py` alone —
 the endpoint, the shapes and the app wiring stay as they are.
 
-**Virtual try-on is built too**, on **FASHN Virtual Try-On v1.6** — a model
-built for try-on, not a general image model asked to imitate one. "Try it on" in the Builder opens a
-five-step flow: your photograph, the piece you want to see, a last look at both,
-the wait, and the result. `app/try-on.tsx` holds the order things happen in,
-`components/TryOnSteps.tsx` the drawing, `store/useTryOn.ts` the work — picking,
-resizing, encoding, and writing the result to a file so it can be shared and
-saved against the look.
+**Virtual try-on is built too**, on **Nano Banana Pro**, hosted on fal. "Try it
+on" in the Builder opens a five-step flow: your photograph, the pieces you want
+to see, a last look at both, the wait, and the result. `app/try-on.tsx` holds
+the order things happen in, `components/TryOnSteps.tsx` the drawing,
+`store/useTryOn.ts` the work — picking, resizing, encoding, and writing the
+result to a file so it can be shared and saved against the look.
 
 "Try it on" in Looks, or on a saved look, carries those pieces in as the
-starting selection; shoes are left out, and the choice can still be changed.
+starting selection, and the choice can still be changed.
 The photograph, the selection and the result are all cleared on sign-out, so
 the next person on the same phone does not see them.
 
-Only the garment region is regenerated, so the face, hair, pose and background
-come through untouched — the thing the earlier Gemini implementation could not
-promise, because it composed a *new* photograph from references with nothing
-requiring the same person to come out the other side.
+**It is an image generation model doing try-on, not a try-on model.** That is
+what lets a top, a bottom and shoes go on together in one call, from any kind of
+product picture. The price is that it redraws the whole photograph: the prompt
+tells it to keep the face, body, pose and background and to copy each item
+exactly, but nothing guarantees it. Compare the result with the original before
+trusting it.
 
-**The garment picture can be a photo of someone else wearing the item.** That is
-what v1.6 buys over the CatVTON version that preceded it, and it is the
-difference between "clothes I have photographed on a hanger" and "any garment
-picture from a shop's website or a search result". The same lilac shalwar kameez
-that came back as a shapeless drape under CatVTON now renders with its
-embroidery legible, in 19 seconds rather than 64.
-
-It runs hosted on fal, so it needs a `FAL_KEY` in `service/.env` and no GPU.
-See [service/README.md](service/README.md#how-the-try-on-works) for the model
-history, the category mapping and the arguments it is called with.
+It needs a `FAL_KEY` in `service/.env` and no GPU, and costs about $0.15 a
+picture. Setting `ENGINE = "fashn"` in `service/tryon.py` goes back to FASHN
+v1.6, a dedicated try-on model that leaves the rest of the photograph untouched
+but cannot fit shoes. See
+[service/README.md](service/README.md#how-the-try-on-works).
 
 The result screen offers **two different saves**, and the difference matters:
 *Save look* keeps the picture with the look, inside the app, where it shows up
@@ -417,27 +413,15 @@ phone that made it: on another device the look lists its pieces without it.
 Saving to photos asks for add-only permission, so the prompt is the small one
 and declining full library access still works.
 
-**Whole outfits work** — pick a top and a bottom and both go on. The model fits
-one region per call, so this is two chained passes: the bottom half first, then
-the top over it. That means **two generations, billed and waited for**, and the
-confirm step says so before you spend them.
+**Whole outfits work** — pick a top, a bottom, shoes and one accessory (a cap,
+glasses, a bag) and they all go on in one generation. One piece per part of the body, so a shirt and a coat cannot
+both be picked; a one-piece such as a kameez takes the place of top and bottom
+and can still be worn with shoes. Only one accessory at a time, and small ones
+such as glasses are the likeliest to come out vague in a full-length photo. A
+piece also needs **a photograph**: a silhouette tells the model nothing.
 
-**Limits, and they are the model rather than the app.** It knows **tops,
-bottoms and one-pieces only** — shoes and bags are not categories it has. One
-garment per part of the body, so a shirt and a coat cannot both go on, and a
-kameez is worn alone. A piece also needs **a photograph**: a silhouette tells
-the model nothing. The picker enforces all of this rather than letting someone
-choose a combination that would be refused.
-
-⚠️ **One thing got worse in the swap.** CatVTON had a dedicated outerwear type
-that layered a coat *over* what was already worn. FASHN has no equivalent, so a
-coat is filed as a top and **replaces** the shirt rather than going over it.
-
-Still worth describing carefully, just for different reasons than before. This
-is a real try-on model and the garment does survive onto the body — but it is
-one garment at a time, it cannot do a head-to-toe look, and the fit it shows is
-plausible drape rather than a measurement. It is not a fitting room, and saying
-so first is much better than being caught out.
+The fit it shows is plausible drape rather than a measurement. It is not a
+fitting room, and saying so first is much better than being caught out.
 
 ## Account sync
 
@@ -500,13 +484,9 @@ Done:
   neither, and the made-up values older installs carried are removed
 - Virtual try-on moved to the centre of the app: Home is the landing, and the
   tab bar's middle tab opens it from anywhere
-- Virtual try-on moved off Gemini onto a purpose-built try-on model, now
-  **FASHN v1.6** — only the garment region is regenerated, so the wearer's face,
-  hair, pose and background survive. Run end to end against fal on real
-  photographs: **19–22s** for a single garment, **45–57s** for a two-piece
-  outfit, identity and background held, garment applied cleanly. (The ~11s
-  figure this line used to quote was the superseded CatVTON, and understated
-  what a demonstration actually waits for.)
+- Virtual try-on fits a top, a bottom, shoes and an accessory in one call on
+  **Nano Banana Pro**. FASHN v1.6, the model before it, is still in the code: run end to end on
+  real photographs it took **19–22s** for one garment and **45–57s** for two.
 - The colour analysis feature — quiz, seasonal palettes, per-item match checker
 - Full design system and eighteen shared components
 - Email and Google sign-in, both verified on a device
@@ -534,8 +514,8 @@ Done:
   bucket both live on Supabase's infrastructure, not this laptop, so the
   account's wardrobe and photos persist independent of whether this machine
   is even on. (The API layer that reads and writes them is a separate
-  question — see "Left".) Wired and covered by both test suites (191 passing
-  in `service/`, 39 in the app), and **verified end to end on a physical
+  question — see "Left".) Wired and covered by both test suites (196 passing
+  in `service/`, 41 in the app), and **verified end to end on a physical
   device in Expo Go**: signed in,
   added a garment with its own photo, and watched both the item and the
   uploaded photo show up in Supabase's table editor and Storage browser —
@@ -564,6 +544,9 @@ Done:
 
 Left:
 
+- **Judging Nano Banana Pro on more photos.** One real three-piece try-on has run,
+  in 29s. How reliably it keeps a face and copies a print needs several more, and
+  no try-on with an accessory has been run.
 - **A phone check of the newest changes.** Saved looks, the Measurements and
   style tag editing, and "Try it on" from Looks pass the typecheck and were
   clicked through in a browser with a stand-in wardrobe, but have not been run
@@ -667,10 +650,9 @@ not rechecked since the move to 58.
 
 - **A saved look's picture does not sync.** The look and its pieces follow the
   account; the try-on image stays on the phone that generated it.
-- Virtual try-on does one garment at a time, and only tops, bottoms, dresses
-  and outerwear. **There is no head-to-toe look** — no open try-on model handles
-  shoes or accessories, so the picker does not offer them. The fit it shows is
-  plausible drape, not a measurement.
+- Virtual try-on **redraws the whole photograph**, so a face, a body shape or a
+  print can come out slightly different. It wears one accessory at a time, and
+  the fit it shows is plausible drape, not a measurement.
 - The outfit recommender **weighs a dress against separates by variance, not
   just by merit.** `build_outfit` scores a dress-and-shoes core against a
   top-bottom-shoes one, and harmony is the mean over every *pair* of pieces — so

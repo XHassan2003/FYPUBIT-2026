@@ -95,9 +95,7 @@ export default function TryOnScreen() {
   const [toast, setToast] = useState<string | null>(null);
 
   // Only pieces the model can actually wear: it works from images, so a
-  // silhouette tells it nothing, and it knows tops, bottoms and one-pieces.
-  // See `canTryOn` — shoes and accessories are not categories the model has,
-  // and offering them here would sell a refusal as a feature.
+  // silhouette tells it nothing. See `canTryOn`.
   const wearable = useMemo(() => wardrobe.filter(canTryOn), [wardrobe]);
   const filtered = useMemo(
     () => (filter === "all" ? wearable : wearable.filter((piece) => piece.category === filter)),

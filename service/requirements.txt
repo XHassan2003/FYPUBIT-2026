@@ -4,9 +4,11 @@ pydantic>=2.7,<3.0
 # Garment photo analysis. 2.3+ is what supports Pydantic/JSON schemas for
 # structured output.
 google-genai>=2.3,<3.0
-# Virtual try-on: FASHN v1.6, hosted (see tryon.py). Handles fal's request queue —
+# Virtual try-on, hosted on fal (see tryon.py). Handles fal's request queue —
 # submit, poll, collect — so this service does not have to.
 fal-client>=0.5,<1.0
+# Reading the shape of the wearer's photo, to ask for the same one back.
+Pillow>=10.0,<12.0
 # Fetching the generated image back off fal's CDN so /try-on can return bytes
 # rather than a public link to a photograph of the user.
 httpx>=0.27,<1.0

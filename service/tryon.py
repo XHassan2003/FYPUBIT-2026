@@ -1,7 +1,15 @@
-"""Put the user in the clothes: virtual try-on with FASHN v1.6.
+"""Put the user in the clothes: virtual try-on on fal.
 
-Third model in this endpoint's life, and each swap was for a reason worth
-knowing.
+`ENGINE` picks the model. It is **Nano Banana Pro**, a general image editing
+model, because it takes the whole outfit, shoes included, in one call. The
+price of that is the thing to watch: it redraws the whole photograph, so
+nothing in the method *guarantees* the same face or the same print comes out.
+The prompt asks for it, and only looking at results can confirm it.
+
+`ENGINE = "fashn"` goes back to FASHN v1.6, the dedicated try-on model used
+before, which keeps the untouched parts of the photograph but cannot fit shoes.
+
+The history, because each swap was for a reason worth knowing:
 
 *Gemini* composed a new photograph from reference images. Plausible rather than
 accurate, and faces drifted, because nothing in the method required the output
@@ -29,9 +37,9 @@ reference, rather than only clothes you have photographed on a hanger yourself.
 Still hosted on fal, so nothing about deployment changed: one HTTPS call, no
 GPU, no CUDA.
 
-**What it still cannot do**, and the app respects rather than papers over:
+**What FASHN cannot do:**
 
-- *One garment per pass.* `MAX_GARMENTS` is 1 — see the note on it below.
+- *One garment per pass.* An outfit is chained.
 - *Clothes only, in three shapes.* `tops`, `bottoms`, `one-pieces`. Shoes, bags
   and jewellery are not categories it has, so `FASHN_CATEGORIES` is a whitelist
   and everything else is refused before anything is spent.
@@ -46,13 +54,16 @@ the app's request shape were not touched either time.
 """
 
 import base64
+import io
 import logging
+import math
 import os
 import time
 from typing import NoReturn, Optional
 
 import fal_client
 import httpx
+from PIL import Image, ImageOps
 
 from errors import VisionFailed, VisionRateLimited, VisionUnavailable, status_of
 
@@ -61,7 +72,36 @@ from errors import VisionFailed, VisionRateLimited, VisionUnavailable, status_of
 # timing appears alongside the request line it belongs to.
 log = logging.getLogger("stylist.tryon")
 
-MODEL = "fal-ai/fashn/tryon/v1.6"
+# "nano-banana" or "fashn". This one line is the whole switch.
+ENGINE = "nano-banana"
+
+NANO_BANANA_MODEL = "fal-ai/nano-banana-pro/edit"
+FASHN_MODEL = "fal-ai/fashn/tryon/v1.6"
+# Whichever is in use, for tools/check_keys.py.
+MODEL = NANO_BANANA_MODEL if ENGINE == "nano-banana" else FASHN_MODEL
+
+# 1K and 2K cost the same, so take the detail. JPEG keeps a 2K picture small
+# enough to hand back to a phone.
+NANO_BANANA_RESOLUTION = "2K"
+
+# The shapes the model can be asked for. Left to itself with several input
+# pictures it may copy the shape of a garment photo instead of the person's.
+ASPECT_RATIOS = ("21:9", "16:9", "3:2", "4:3", "5:4", "1:1", "4:5", "3:4", "2:3", "9:16")
+
+# What each category is to the model, so it knows what to take from a picture
+# and what the picture replaces.
+ROLES = {
+    "tops": "the top they will wear",
+    "bottoms": "the trousers, jeans, shorts or skirt they will wear",
+    "dresses": "a one-piece outfit they will wear, replacing both their top and their bottoms",
+    "outerwear": "the jacket or coat they will wear over their upper body",
+    "shoes": "the shoes they will wear, as a pair, replacing whatever is on their feet",
+    "accessories": (
+        "an accessory they will add, placed where that kind of item is normally worn: "
+        "a hat or cap on the head, glasses on the face, a bag in the hand or on the "
+        "shoulder, a belt at the waist, a watch or jewellery on the body"
+    ),
+}
 
 # The app's own categories on the left, FASHN's on the right.
 #
@@ -90,12 +130,10 @@ FASHN_CATEGORIES = {
     "outerwear": "tops",
 }
 
-# One. Not a tunable — it is what the architecture does.
+# A full outfit: bottom, top, shoes and one accessory. Under FASHN the last two
+# are refused, so it is two, and each of those is its own chained pass.
 #
-# Chaining passes (dress the top half, feed that result back in as the person,
-# Two: one for the lower body and one for the upper. A full outfit.
-#
-# **This reverses an earlier decision, and the reason it reverses is the model.**
+# **Chaining reverses an earlier decision, and the reason it reverses is the model.**
 # Under CatVTON chaining was rejected outright: the second pass treats the first
 # pass's output as a photograph, and CatVTON's output was rough enough that
 # every artifact got baked in and re-inpainted, so a two-piece look came out
@@ -118,7 +156,7 @@ FASHN_CATEGORIES = {
 # two something to smear, and because pass two's canvas *is* pass one's output
 # there is nothing downstream to correct it — errors accumulate across passes
 # rather than averaging out. Ordinary clothes chain fine.
-MAX_GARMENTS = 2
+MAX_GARMENTS = 4
 
 # Which part of the body a garment occupies, for deciding what can be worn
 # together. Keyed by the app's own categories, not FASHN's, because two app
@@ -133,6 +171,9 @@ BODY_SLOTS = {
     # anything: a kameez and a pair of trousers is not a two-piece outfit, it is
     # one garment fighting another for the same pixels.
     "dresses": "whole",
+    "shoes": "feet",
+    # One slot for all of them: a cap or glasses, not both.
+    "accessories": "extra",
 }
 
 # The order passes run in, lower body first.
@@ -141,7 +182,7 @@ BODY_SLOTS = {
 # bottom — a shirt falls over a waistband, not under it. Running tops last lets
 # that overlap render naturally instead of having trousers drawn on top of a
 # shirt that was already placed.
-SLOT_ORDER = ["lower", "upper", "whole"]
+SLOT_ORDER = ["lower", "upper", "whole", "feet", "extra"]
 
 # The speed/quality trade, and the reason to be on this model at all.
 #
@@ -256,6 +297,17 @@ def _fashn_category(category: Optional[str]) -> str:
     return fashn_category
 
 
+def _check_wearable(category: Optional[str]) -> None:
+    """Refuse, by name, a piece the current engine cannot put on someone."""
+    if ENGINE == "fashn" or not category:
+        _fashn_category(category)
+    elif category not in BODY_SLOTS:
+        raise VisionFailed(
+            f"Try-on cannot fit {category} — it dresses {', '.join(BODY_SLOTS)} only. "
+            "Pick a different piece."
+        )
+
+
 def _ordered_for_chaining(garments: list[dict]) -> list[dict]:
     """Check the outfit is wearable, and put it in the order to render it.
 
@@ -276,7 +328,7 @@ def _ordered_for_chaining(garments: list[dict]) -> list[dict]:
     for garment in garments:
         category = garment.get("category")
         # Raises for an unknown or unwearable category, and names it.
-        _fashn_category(category)
+        _check_wearable(category)
 
         slot = BODY_SLOTS[category]
         if slot in seen:
@@ -286,8 +338,8 @@ def _ordered_for_chaining(garments: list[dict]) -> list[dict]:
             )
         seen[slot] = category
 
-    if "whole" in seen and len(seen) > 1:
-        others = ", ".join(name for slot, name in seen.items() if slot != "whole")
+    if "whole" in seen and ("upper" in seen or "lower" in seen):
+        others = ", ".join(name for slot, name in seen.items() if slot in ("upper", "lower"))
         raise VisionFailed(
             f"A {seen['whole'][:-2]} is a whole outfit on its own, so it cannot "
             f"be worn with {others}. Try it by itself."
@@ -409,17 +461,9 @@ def generate_try_on(
 ) -> dict:
     """Dress the person in the outfit. Returns base64 image bytes.
 
-    `garments` is a list of {image, mimeType, name, category}: one piece, or a
-    bottom and a top for a whole outfit. `name` is unused — FASHN reads the
-    garment out of its photograph and has no text branch to be told what the
-    photograph is of.
-
-    **A garment per pass, chained.** The model fits one region at a time, so a
-    two-piece outfit is two calls, with the first call's output becoming the
-    second call's person. The intermediate is passed on as fal's own URL rather
-    than being downloaded and re-uploaded — it is already on their CDN, and
-    round-tripping several megabytes through this process to hand it straight
-    back would be pure latency.
+    `garments` is a list of {image, mimeType, name, category}: a top, a bottom
+    and shoes, or any part of that, or a one-piece with or without shoes.
+    `mode` only applies to FASHN.
 
     Raises the same three exception types as the photo analyser, so the endpoint
     treats a missing key, a quota error and a failure exactly as it already does
@@ -430,24 +474,124 @@ def generate_try_on(
 
     if len(garments) > MAX_GARMENTS:
         raise VisionFailed(
-            f"Try-on fits {MAX_GARMENTS} pieces at most — one for the top half "
-            "and one for the bottom."
+            f"Try-on fits {MAX_GARMENTS} pieces at most — a top, a bottom, "
+            "shoes and one accessory."
         )
 
     # Everything below refuses before the network is touched, so an impossible
     # outfit or an unreadable image costs nothing.
     ordered = _ordered_for_chaining(garments)
-    model_image = _data_uri(person_base64, person_mime_type)
-    passes = [
-        (
-            _fashn_category(garment["category"]),
-            _data_uri(garment["image"], garment.get("mimeType", "image/jpeg")),
-        )
-        for garment in ordered
+    person = _data_uri(person_base64, person_mime_type)
+    pictures = [
+        _data_uri(garment["image"], garment.get("mimeType", "image/jpeg")) for garment in ordered
     ]
 
     _require_key()
 
+    if ENGINE == "fashn":
+        passes = [
+            (_fashn_category(garment["category"]), picture)
+            for garment, picture in zip(ordered, pictures)
+        ]
+        return _fit_with_fashn(person, passes, mode)
+
+    return _compose_outfit(person, _aspect_ratio(person_base64), ordered, pictures)
+
+
+def _aspect_ratio(image_base64: str) -> str:
+    """The offered shape closest to the person's photograph."""
+    try:
+        picture = Image.open(io.BytesIO(base64.b64decode(image_base64)))
+        width, height = ImageOps.exif_transpose(picture).size
+    except Exception:  # noqa: BLE001 — not worth failing a try-on over
+        return "auto"
+
+    def distance(ratio: str) -> float:
+        across, down = ratio.split(":")
+        return abs(math.log(width / height) - math.log(int(across) / int(down)))
+
+    return min(ASPECT_RATIOS, key=distance)
+
+
+def _prompt(garments: list[dict]) -> str:
+    """Say what each picture is, what to do, and above all what to leave alone."""
+    lines = ["The first image is a photograph of a person. Each image after it shows one item."]
+
+    for number, garment in enumerate(garments, start=2):
+        # The wardrobe's own name helps when a picture shows more than one thing.
+        name = " ".join((garment.get("name") or "").replace('"', "").split())[:60]
+        label = f' (called "{name}")' if name else ""
+        lines.append(f"Image {number}{label} is {ROLES[garment['category']]}.")
+
+    lines.append(
+        "Edit the first photograph so that the same person is wearing exactly these items. "
+        "Keep their face, hair, skin tone, body shape, height, pose and hands unchanged, and "
+        "keep the background, lighting and framing unchanged. "
+        "Copy each item's colour, pattern, print, logo, collar, buttons and other details "
+        "exactly as shown. "
+        "If an item image shows a person or a mannequin, take only the item and ignore them. "
+        "Leave any clothing that is not being replaced as it is. Do not add anything else. "
+        "Return one photograph of one person, not a collage."
+    )
+    if any(garment["category"] == "accessories" for garment in garments):
+        lines.append(
+            "An accessory may cover part of the face, hair or clothing, as it would in "
+            "real life. Everything it does not cover stays exactly as it was."
+        )
+    return "\n".join(lines)
+
+
+def _compose_outfit(person: str, aspect_ratio: str, garments: list[dict], pictures: list[str]) -> dict:
+    """The whole outfit in one Nano Banana call."""
+    log.info("try-on: %d piece(s) with %s", len(garments), NANO_BANANA_MODEL)
+    started = time.monotonic()
+
+    try:
+        result = fal_client.subscribe(
+            NANO_BANANA_MODEL,
+            arguments={
+                "prompt": _prompt(garments),
+                "image_urls": [person, *pictures],
+                "num_images": 1,
+                "aspect_ratio": aspect_ratio,
+                "resolution": NANO_BANANA_RESOLUTION,
+                "output_format": "jpeg",
+                # The picture comes back in the response itself, and fal does
+                # not keep it in the request history.
+                "sync_mode": True,
+            },
+            client_timeout=CLIENT_TIMEOUT_S,
+        )
+    except Exception as err:  # noqa: BLE001 — see _raise_for on why not by type
+        log.warning("try-on: failed after %.1fs — %s", time.monotonic() - started, str(err)[:500])
+        _raise_for(err)
+
+    images = (result or {}).get("images") or []
+    image = images[0] if images and isinstance(images[0], dict) else {}
+    url = image.get("url")
+
+    if not url:
+        # Usually the model declining the request, and it says why in words.
+        log.warning("try-on: no image — %s", str((result or {}).get("description"))[:500])
+        raise VisionFailed("The try-on model finished without producing an image. Try again.")
+
+    log.info("try-on: done in %.1fs", time.monotonic() - started)
+
+    if url.startswith("data:"):
+        header, _, data = url.partition(",")
+        return {"image": data, "mimeType": header[len("data:") :].split(";")[0] or "image/jpeg"}
+
+    return _download(url, fallback_mime=image.get("content_type"))
+
+
+def _fit_with_fashn(model_image: str, passes: list[tuple[str, str]], mode: str) -> dict:
+    """A garment per pass, chained.
+
+    The model fits one region at a time, so a two-piece outfit is two calls,
+    with the first call's output becoming the second call's person. The
+    intermediate is passed on as fal's own URL rather than being downloaded and
+    re-uploaded — it is already on their CDN.
+    """
     image: dict = {}
     url: Optional[str] = None
     started = time.monotonic()
@@ -488,7 +632,7 @@ def generate_try_on(
 
         try:
             result = fal_client.subscribe(
-                MODEL,
+                FASHN_MODEL,
                 arguments={
                     "model_image": model_image,
                     "garment_image": garment_image,
@@ -562,5 +706,6 @@ __all__ = [
     "VisionRateLimited",
     "VisionUnavailable",
     "MAX_GARMENTS",
+    "BODY_SLOTS",
     "FASHN_CATEGORIES",
 ]

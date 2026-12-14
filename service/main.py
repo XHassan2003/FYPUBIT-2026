@@ -180,16 +180,15 @@ def analyse(request: AnalyseRequest) -> AnalyseResponse:
 
 @app.post("/try-on", response_model=TryOnResponse)
 def try_on(request: TryOnRequest) -> TryOnResponse:
-    """Fit the wearer's chosen garment onto their photograph.
+    """Dress the wearer's photograph in the chosen outfit.
 
-    FASHN v1.6, hosted on fal — see tryon.py. Slower and dearer than the other
-    endpoints because it runs a diffusion model rather than reading an image,
+    A model on fal — see tryon.py for which, and why. Slower and dearer than
+    the other endpoints because it generates an image rather than reading one,
     so the app gives it a much longer budget and says what it is doing while it
     waits.
 
-    One garment per request. The model fits a single masked region and has no
-    multi-garment mode, so `garments` is a list of one; sending more is refused
-    before anything is spent.
+    `garments` is up to four pieces: a top, a bottom, shoes and an accessory. A
+    piece the model cannot wear is refused before anything is spent.
     """
     try:
         result = generate_try_on(

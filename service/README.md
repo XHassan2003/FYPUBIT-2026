@@ -4,7 +4,7 @@ The Python half of the project. Eight endpoints. Five are stateless, all doing
 real work: `/match` scores one garment against the user's seasonal palette and
 `/recommend` assembles a whole outfit, both measuring colour in CIE Lab rather
 than looking it up in a table; `/analyse` reads a garment out of a photograph;
-`/try-on` fits one onto the wearer with FASHN v1.6; `/health` proves the phone
+`/try-on` puts an outfit on the wearer with Nano Banana Pro; `/health` proves the phone
 can reach this machine. The other three are the only ones that touch a
 database: `GET`/`PUT /wardrobe` sync an authenticated account's wardrobe to
 Postgres, and `POST /wardrobe/images` uploads a garment photo to Supabase
@@ -42,7 +42,7 @@ cp .env.example .env
 | Key | Endpoint(s) | Where from |
 | --- | --- | --- |
 | `GEMINI_API_KEY` | `POST /analyse` — reading a garment from a photo | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
-| `FAL_KEY` | `POST /try-on` — FASHN v1.6 | [fal.ai/dashboard/keys](https://fal.ai/dashboard/keys) |
+| `FAL_KEY` | `POST /try-on` — Nano Banana Pro | [fal.ai/dashboard/keys](https://fal.ai/dashboard/keys) |
 | `DATABASE_URL` | `GET`/`PUT /wardrobe` | Supabase → Settings → Database → Connection string (pooled, `postgresql+psycopg://`) |
 | `CLERK_JWKS_URL` | `GET`/`PUT /wardrobe`, `POST /wardrobe/images` | Clerk dashboard → API Keys → Advanced |
 | `CLERK_ISSUER` | same three | Your Clerk Frontend API domain, no path |
@@ -180,7 +180,7 @@ should leave the picker alone rather than guess — an empty field costs one tap
 a confidently wrong one costs trust. The app only fills in fields the user has
 not already answered.
 
-`POST /try-on` — fits the chosen garment onto the wearer's photograph:
+`POST /try-on` — puts the chosen pieces on the wearer's photograph:
 
 ```json
 {
@@ -193,18 +193,13 @@ not already answered.
 ```
 
 ```json
-{ "image": "<base64 png>", "mimeType": "image/png" }
+{ "image": "<base64>", "mimeType": "image/jpeg" }
 ```
 
-**One garment** (`MAX_GARMENTS`), and that is the architecture rather than a
-setting — see "How the try-on works" below. `garments` stays a list because the
-request shape predates the model change and there was no reason to break it;
-sending more than one is refused before anything is spent.
-
-`category` decides which region of the body is inpainted, so it is **required**
-now — it is not a label for a prompt any more. Only `tops`, `bottoms`,
-`dresses` and `outerwear` can be worn; `shoes` and `accessories` are refused by
-name, for free, because the model was never trained on them.
+`garments` is up to **four** pieces (`MAX_GARMENTS`): a top, a bottom, shoes and
+one accessory, with a one-piece able to take the place of top and bottom.
+`category` is **required**: it says what each picture is and what it replaces. A
+category with no place on the body is refused by name, before anything is spent.
 
 ⚠️ **This is the expensive endpoint** — a diffusion model, not a read. The app
 allows it 270 seconds (`TRY_ON_TIMEOUT_MS`) against roughly 25 for analysis, and
@@ -213,14 +208,25 @@ explains why rather than the phone timing out on silence. Both are generous on
 purpose: giving up does not cancel the job, which keeps running on fal and is
 billed either way, so a tight ceiling spends the money and discards the result.
 
-Note the response is **PNG**, which is what fal returns. The app reads
-`mimeType` rather than assuming — a PNG named `.jpg` is a file some share
-targets refuse to open.
+Nano Banana answers with a JPEG and FASHN with a PNG. The app reads `mimeType`
+rather than assuming.
 
 ### How the try-on works
 
-`tryon.py`. **FASHN Virtual Try-On v1.6**, hosted on fal as
-`fal-ai/fashn/tryon/v1.6`.
+`tryon.py`. `ENGINE` picks between two models on fal.
+
+**In use: Nano Banana Pro** (`fal-ai/nano-banana-pro/edit`), a general image
+editing model. The wearer's photo and one picture per piece go in a single call,
+with a prompt that numbers the pictures, says what each replaces, and asks for
+everything else to be left alone. The output shape is matched to the wearer's
+photo, the resolution is 2K (same price as 1K), and `sync_mode` returns the
+picture in the response so fal does not keep it in its request history. It
+redraws the whole image, so the same face is asked for rather than guaranteed.
+
+**Switchable: FASHN Virtual Try-On v1.6** (`fal-ai/fashn/tryon/v1.6`,
+`ENGINE = "fashn"`). Everything from here to the end of this section describes
+FASHN. It cannot fit shoes or accessories, and they are refused before anything
+is spent.
 
 ### Why this model, and what it replaced
 
@@ -597,23 +603,23 @@ stable. See `db.py`, `db_models.py`.
 pytest
 ```
 
-From this folder, with the dev dependencies installed. 191 tests in under half a
+From this folder, with the dev dependencies installed. 196 tests in under half a
 minute — there is no reason not to run them before pushing.
 `tests/test_wardrobe.py` runs against an in-memory SQLite database, not
 Supabase, so the suite needs no `DATABASE_URL` and spends nothing.
 
 ### Testing the try-on without spending anything
 
-Two of its refusals happen *before* `FAL_KEY` is read, so they exercise the
-whole HTTP path — request shape, aliases, guards, status mapping — with no key
-and no generation. With the service running:
+A refused piece is turned away before `FAL_KEY` is read, so it exercises the
+whole HTTP path — request shape, aliases, guards, status mapping — without a
+generation. With the service running:
 
 ```bash
-curl -s -X POST localhost:8000/try-on -H "Content-Type: application/json" -d "{\"person\":\"ZmFrZQ==\",\"garments\":[{\"image\":\"ZmFrZQ==\",\"category\":\"shoes\"}]}"
+curl -s -X POST localhost:8000/try-on -H "Content-Type: application/json" -d "{\"person\":\"ZmFrZQ==\",\"garments\":[{\"image\":\"ZmFrZQ==\",\"category\":\"hats\"}]}"
 ```
 
-That should be a **502** naming shoes. Change `shoes` to `tops` and it becomes a
-**503** asking for `FAL_KEY` — which means everything up to the model works.
+That should be a **502** naming `hats`, which is not a wardrobe category. Keep it
+that way: with a real category and a key set, the request goes on to fal.
 
 For a real generation, once `FAL_KEY` is in `.env`:
 
@@ -716,23 +722,15 @@ proves the round-trip, the request and response shapes, and the app wiring,
 so swapping the model later is a change to `vision.py` alone. When OpenCV and
 YOLO land they replace `analyse_garment`; nothing else moves.
 
-**Virtual try-on is done.** It was the other stand-in here and is not one any
-more: `/try-on` runs FASHN v1.6, a model built for the job, rather than asking a
-general image model to compose a photograph. See "How the try-on works" above.
+**Virtual try-on is done**, on Nano Banana Pro. See "How the try-on works" above
+for why, and for how to go back to FASHN.
 
-That swap is also the evidence for the claim this section keeps making. The
-prediction was that replacing the model would mean rewriting `generate_try_on`
-and nothing else. In the event `tryon.py` was rewritten end to end, `errors.py`
-was split out of `vision.py` so try-on no longer imports the Gemini module —
-and `main.py`, `models.py`, the request shape and the app's whole flow were
-untouched. The app-side changes that did happen were about the model's *limits*
-(one garment, no shoes), not its identity.
+Swapping the model has stayed a change to `tryon.py`, as this section predicts:
+the request the app sends is the same for both engines. Shoes and accessories
+needed one change on the app side, so that the picker offers them.
 
-**The remaining gap is footwear and accessories.** No open try-on model handles
-them, so a complete head-to-toe look is not something this can render today. The
-app is explicit about it rather than quietly dropping the pieces — the picker
-only offers what can be worn. If you want to close it, that is a separate model
-and a separate dataset, not a change here.
+**The remaining limit is one accessory at a time.** A cap and glasses together
+would need separate categories for each.
 
 **Tuning, if you want it.** The weights, the shortlist size and the tolerance
 are constants at the top of `rules.py`, chosen by reasoning and then checked

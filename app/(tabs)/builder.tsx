@@ -36,7 +36,7 @@ export default function BuilderScreen() {
     [selection]
   );
 
-  // Shoes, and anything without a photograph, cannot be tried on.
+  // Anything without a photograph cannot be tried on.
   const wearable = useMemo(() => chosen.filter(canTryOn), [chosen]);
 
   const tryOn = () => {
@@ -124,8 +124,8 @@ export default function BuilderScreen() {
           </View>
         </View>
 
-        {/* The top and bottom picked here go through as the starting
-            selection, and can be changed on the way. */}
+        {/* What is picked here goes through as the starting selection, and can
+            be changed on the way. */}
         <View style={styles.tryOn}>
           <Button
             label="Try it on"
@@ -136,7 +136,7 @@ export default function BuilderScreen() {
           />
           {chosen.length > 0 && wearable.length === 0 ? (
             <Text style={[type.small, styles.tryOnNote]}>
-              Try-on needs a top or bottom with a photo. Shoes cannot be tried on.
+              None of these pieces have a photo yet — add one and you can see it on yourself.
             </Text>
           ) : null}
         </View>

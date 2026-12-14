@@ -1,6 +1,6 @@
 ﻿"""Virtual try-on.
 
-Nothing here calls CatVTON, and that is deliberate beyond the usual reasons:
+Nothing here calls a model, and that is deliberate beyond the usual reasons:
 generation is the most expensive thing this project does, and a test suite that
 quietly spent money on every run would be a trap.
 
@@ -13,11 +13,14 @@ If this file ever starts taking seconds rather than milliseconds, something in
 it is talking to fal.
 """
 
+import base64
+import io
 import re
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from errors import VisionFailed, VisionRateLimited, VisionUnavailable
 from main import app
@@ -38,6 +41,12 @@ client = TestClient(app)
 FAKE = "ZmFrZQ=="
 
 
+@pytest.fixture
+def fashn(monkeypatch):
+    """For the tests of the FASHN path, which `ENGINE` no longer selects."""
+    monkeypatch.setattr("tryon.ENGINE", "fashn")
+
+
 def garment(name="Wool Overcoat", category="outerwear"):
     return {"image": FAKE, "mimeType": "image/jpeg", "name": name, "category": category}
 
@@ -51,12 +60,12 @@ def test_an_outfit_with_no_garments_is_refused():
 
 
 def test_more_pieces_than_an_outfit_has_are_refused_before_spending_anything():
-    """Each piece is a separate paid pass, so the cap is money, not tidiness."""
+    """Top, bottom, shoes and an accessory is everything; a fifth has nowhere to go."""
     with pytest.raises(VisionFailed, match="at most"):
         generate_try_on(
             FAKE,
             "image/jpeg",
-            [garment(category="tops"), garment(category="bottoms"), garment(category="dresses")],
+            [garment(category=c) for c in ("tops", "bottoms", "shoes", "accessories", "outerwear")],
         )
 
 
@@ -283,7 +292,7 @@ class FakeResponse:
         return None
 
 
-def test_the_request_sent_to_fal_is_the_one_fashn_expects(monkeypatch):
+def test_the_request_sent_to_fal_is_the_one_fashn_expects(monkeypatch, fashn):
     """The arguments are the contract, and nothing else checks them.
 
     A renamed key or a category fal does not accept fails as a 422 *per
@@ -324,7 +333,7 @@ def test_the_request_sent_to_fal_is_the_one_fashn_expects(monkeypatch):
     assert 0 < sent["kwargs"]["client_timeout"] <= CLIENT_TIMEOUT_S
 
 
-def test_a_two_pass_outfit_still_fits_inside_one_budget(monkeypatch):
+def test_a_two_pass_outfit_still_fits_inside_one_budget(monkeypatch, fashn):
     """The invariant chaining could easily have broken.
 
     `CLIENT_TIMEOUT_S` was written as a per-call timeout. Handing it to each
@@ -354,7 +363,7 @@ def test_a_two_pass_outfit_still_fits_inside_one_budget(monkeypatch):
     assert budgets[1] <= budgets[0]
 
 
-def test_the_second_pass_wears_the_first_passs_result(monkeypatch):
+def test_the_second_pass_wears_the_first_passs_result(monkeypatch, fashn):
     """What makes it a chain rather than two unrelated generations.
 
     Pass two has to dress the person who is already wearing the top, not the
@@ -486,6 +495,98 @@ def test_an_image_that_cannot_be_fetched_back_is_its_own_failure(monkeypatch):
 
     with pytest.raises(VisionFailed, match="could not be fetched"):
         generate_try_on(FAKE, "image/jpeg", [garment()])
+
+
+# --- Nano Banana, the engine in use ----------------------------------------
+
+
+def photo(width, height):
+    buffer = io.BytesIO()
+    Image.new("RGB", (width, height)).save(buffer, "JPEG")
+    return base64.b64encode(buffer.getvalue()).decode("ascii")
+
+
+def capture(monkeypatch, result=None):
+    """Stub fal and keep every call that would have been billed."""
+    monkeypatch.setenv("FAL_KEY", "test-key")
+    calls = []
+
+    def fake_subscribe(model, arguments, **kwargs):
+        calls.append((model, arguments))
+        return result or {"images": [{"url": "data:image/jpeg;base64,bG9vaw=="}]}
+
+    monkeypatch.setattr("tryon.fal_client.subscribe", fake_subscribe)
+    return calls
+
+
+def test_a_whole_outfit_with_shoes_is_one_call(monkeypatch):
+    calls = capture(monkeypatch)
+
+    result = generate_try_on(
+        photo(768, 1024),
+        "image/jpeg",
+        [garment("Loafers", "shoes"), garment("Shirt", "tops"), garment("Jeans", "bottoms")],
+    )
+
+    assert len(calls) == 1
+    model, arguments = calls[0]
+    assert model == "fal-ai/nano-banana-pro/edit"
+    # The person, then one picture per piece.
+    assert len(arguments["image_urls"]) == 4
+    assert arguments["sync_mode"] is True
+    assert arguments["aspect_ratio"] == "3:4"
+    # The prompt has to number the pictures in the order they were sent.
+    assert 'Image 2 (called "Jeans")' in arguments["prompt"]
+    assert 'Image 4 (called "Loafers") is the shoes' in arguments["prompt"]
+    assert "face" in arguments["prompt"]
+    # Returned in the response, so there is nothing to download.
+    assert result == {"image": "bG9vaw==", "mimeType": "image/jpeg"}
+
+
+def test_shoes_go_with_a_one_piece(monkeypatch):
+    calls = capture(monkeypatch)
+
+    generate_try_on(FAKE, "image/jpeg", [garment(category="dresses"), garment(category="shoes")])
+
+    assert len(calls) == 1
+
+
+def test_an_accessory_goes_on_with_the_outfit(monkeypatch):
+    calls = capture(monkeypatch)
+
+    generate_try_on(
+        FAKE,
+        "image/jpeg",
+        [garment("Cap", "accessories")]
+        + [garment(category=c) for c in ("tops", "bottoms", "shoes")],
+    )
+
+    prompt = calls[0][1]["prompt"]
+    # Last picture, and the face instruction is relaxed only as far as it covers.
+    assert 'Image 5 (called "Cap") is an accessory' in prompt
+    assert "may cover part of the face" in prompt
+
+
+def test_only_one_accessory_at_a_time(monkeypatch):
+    calls = capture(monkeypatch)
+
+    with pytest.raises(VisionFailed, match="same part of the outfit"):
+        generate_try_on(
+            FAKE,
+            "image/jpeg",
+            [garment("Cap", "accessories"), garment("Glasses", "accessories")],
+        )
+
+    assert calls == []
+
+
+def test_fashn_refuses_shoes_before_spending(monkeypatch, fashn):
+    calls = capture(monkeypatch)
+
+    with pytest.raises(VisionFailed, match="shoes"):
+        generate_try_on(FAKE, "image/jpeg", [garment(category="shoes")])
+
+    assert calls == []
 
 
 # --- the endpoint ----------------------------------------------------------
