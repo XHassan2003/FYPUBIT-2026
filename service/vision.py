@@ -31,7 +31,7 @@ from color import nearest_palette_color
 from errors import VisionFailed, VisionRateLimited, VisionUnavailable, status_of
 
 # Fast and cheap, and this is a single image with a small structured answer.
-MODEL = "gemini-3.7-flash"
+MODEL = "gemini-3.5-flash-lite"
 
 # Gemini bills images in 768px tiles, so there is nothing to gain from a larger
 # photo and a lot of latency to lose. The app resizes before sending; this is
@@ -44,8 +44,11 @@ background, the hanger, the model's other clothes, and any packaging.
 - name: a short, natural retail name for the garment, in title case, two or
   three words. "Wool Overcoat", "Striped Cotton Tee", "Ankle Boots". Do not
   include the colour in the name.
-- brand: only if a logo or label is clearly legible. Otherwise omit it. Never
-  guess a brand from styling alone.
+- brand: the maker, when the photo shows it: a brand name on the garment, a
+  label or a tag, or a trademark that identifies one brand by itself, such as
+  the Nike swoosh, the Adidas three stripes or the Lacoste crocodile. Look at
+  the chest, collar, neck label, waistband, pocket, shoe tongue and sole. Omit
+  it when none of these is visible. Never guess from the style, cut or colour.
 - category: which of the allowed categories the garment belongs to.
 - dominantColor: the garment's main colour as a #RRGGBB hex. Judge the fabric
   itself in neutral light — not the shadow, the highlight, or the background.
