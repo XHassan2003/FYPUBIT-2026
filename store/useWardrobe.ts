@@ -5,6 +5,7 @@ import { ANALYSIS_TIMEOUT_MS, API_BASE_URL, API_TIMEOUT_MS, TRY_ON_TIMEOUT_MS } 
 import { CATEGORIES, Category, OCCASIONS, Occasion, WardrobeItem, colorPairings } from "@/data/wardrobe";
 import { COLOR_SEASONS, ColorSeason, SeasonId } from "@/data/colorSeasons";
 import { SWATCHES } from "@/data/swatches";
+import { same } from "./wardrobeMerge";
 
 /**
  * Every id a seeded demo item ever used, across the app's whole history —
@@ -179,10 +180,31 @@ export const DEFAULT_PROFILE: Profile = {
   // Ink, matching the palette. Data rather than chrome — it travels with
   // the profile, so it stays a literal here alongside the garment colours.
   avatarColor: "#15120E",
-  styleTags: ["Minimal", "Tailored", "Warm neutrals"],
-  measurements: { height: "5'6\"", chest: "34\"", waist: "27\"", hips: "38\"", shoeSize: "8" },
+  // Empty until the wearer says otherwise. An empty measurement reads "Not set".
+  styleTags: [],
+  measurements: { height: "", chest: "", waist: "", hips: "", shoeSize: "" },
   preferences: { notifications: true, useMetric: false, includeAccessories: true },
 };
+
+const INVENTED = {
+  styleTags: ["Minimal", "Tailored", "Warm neutrals"],
+  measurements: { height: "5'6\"", chest: "34\"", waist: "27\"", hips: "38\"", shoeSize: "8" },
+};
+
+/**
+ * Every account used to start with the same invented tags and measurements, with
+ * no way to change them. They are cleared only while both are exactly as
+ * invented, so anything a person has edited stays. Returns the same object when
+ * there is nothing to clear.
+ */
+export function withoutPlaceholders(profile: Profile): Profile {
+  const untouched =
+    same(profile.styleTags, INVENTED.styleTags) && same(profile.measurements, INVENTED.measurements);
+
+  return untouched
+    ? { ...profile, styleTags: DEFAULT_PROFILE.styleTags, measurements: DEFAULT_PROFILE.measurements }
+    : profile;
+}
 
 interface WardrobeState {
   items: WardrobeItem[];
@@ -508,6 +530,8 @@ function localMatch(
  * the same reason `assessPhoto` is exported from store/useTryOn.ts — this is
  * migration logic worth pinning without spinning up the whole store.
  *
+ * Version 5 also clears the invented profile values — see `withoutPlaceholders`.
+ *
  * `merge` below no longer adds anything — there is no seed left to add — so
  * this is the only place old seed ids are ever removed, and it only runs
  * once per device, on the version bump that retired them. Anything the user
@@ -517,13 +541,13 @@ function localMatch(
  */
 export function migrate(persisted: unknown, version: number): PersistedWardrobe {
   const state = persisted as PersistedWardrobe;
-  if (version >= 4) return state;
+  if (version >= 5) return state;
 
   const legacy = new Set(LEGACY_SEED_IDS);
-  return {
-    ...state,
-    items: (state?.items ?? []).filter((item) => !legacy.has(item.id)),
-  };
+  const unseeded =
+    version >= 4 ? state : { ...state, items: (state?.items ?? []).filter((item) => !legacy.has(item.id)) };
+
+  return unseeded?.profile ? { ...unseeded, profile: withoutPlaceholders(unseeded.profile) } : unseeded;
 }
 
 export const useWardrobe = create<WardrobeState>()(
@@ -661,7 +685,7 @@ export const useWardrobe = create<WardrobeState>()(
       storage: createJSONStorage(() => AsyncStorage),
       // Bump this and extend `migrate` when the persisted shape changes, so an
       // installed app doesn't rehydrate into a state its code no longer expects.
-      version: 4,
+      version: 5,
       partialize: (state) => ({
         items: state.items,
         outfits: state.outfits,
@@ -671,6 +695,7 @@ export const useWardrobe = create<WardrobeState>()(
       }),
       // v3 → v4: no more seed wardrobe at all — see `migrate`'s own doc comment
       // above, and LEGACY_SEED_IDS for exactly what it strips.
+      // v4 → v5: no more invented tags or measurements.
       migrate,
       /**
        * Nothing to add on top of what was saved — wardrobes are per-account

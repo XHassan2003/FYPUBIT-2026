@@ -1,8 +1,9 @@
 # AI Personal Stylist
 
-Two halves. A React Native app — seven working screens (Home, Style, Wardrobe,
-Looks, Profile, Add Piece, Colour Quiz) plus the virtual try-on flow, all reading
-from one shared store, behind Clerk sign-in with email or Google. And a Python
+Two halves. A React Native app — five tabs (Home, Style, Wardrobe, Looks,
+Profile), four modals (Add Piece, Colour Quiz, Saved Looks, Measurements) and
+the virtual try-on flow, all reading from one shared store, behind Clerk sign-in
+with email or Google. And a Python
 service behind it at eight endpoints, three of them model-backed: it reads a
 garment out of a photograph, scores whole outfits on measured colour
 relationships, and puts the wearer in clothes they have not put on.
@@ -80,7 +81,7 @@ app/sso-callback.tsx        where the Google redirect lands
 components/AuthLayout.tsx   the shell, field and submit button both screens are built from
 components/GoogleButton.tsx the Google mark and the SSO call
 constants/auth.ts           reads the key, and turns Clerk errors into readable text
-hooks/useDisplayName.ts     the name Today and Profile greet you by
+hooks/useDisplayName.ts     the name Style and Profile greet you by
 ```
 
 Sign-in takes either identifier, so nobody has to remember which one they used.
@@ -130,14 +131,12 @@ rather than `user.imageUrl`, because `imageUrl` is *always* populated — Clerk
 generates an initials avatar when there is no real photo, and rendering that
 would quietly replace our fallback with one in someone else's palette.
 
-Routing is gated in `app/_layout.tsx` with `Stack.Protected`: the tabs and both
-modals are unreachable while signed out, and the auth screens are unreachable
+Routing is gated in `app/_layout.tsx` with `Stack.Protected`: the tabs, try-on
+and the modals are unreachable while signed out, and the auth screens are unreachable
 while signed in. expo-router clears the history on each switch, so the back
 gesture cannot cross the boundary. Sign out lives at the bottom of Profile.
 
-**The wardrobe is still stored per-device, not per-account.** Signing in does not
-fetch anyone's data — that needs the backend, which does not exist yet. Two
-accounts on one phone currently see the same wardrobe.
+Each account has its own wardrobe — see [Account sync](#account-sync).
 
 ⚠️ **Fast Refresh does not reliably pick up changes to `components/ItemSheet.tsx`.**
 It is handed to `Screen` as the `overlay` prop rather than rendered inline, and
@@ -155,11 +154,12 @@ npm test
 ```
 
 `npm test` is Jest, through the `jest-expo` preset so React Native and Expo
-modules resolve the way they do on a device. Four suites:
+modules resolve the way they do on a device. Five suites:
 `store/__tests__/useTryOn.test.ts` covers the photo check on step three of the
-try-on flow; `store/__tests__/useWardrobe.test.ts` covers the migration that
-strips the old seed wardrobe's ids off an already-installed device (see
-"Account sync"); `store/__tests__/wardrobeSync.test.ts` covers the sync layer
+try-on flow; `store/__tests__/tryOnSession.test.ts` covers a try-on being
+cleared when the account changes; `store/__tests__/useWardrobe.test.ts` covers
+the migrations that strip the old seed wardrobe's ids and the old made-up
+profile values off an already-installed device; `store/__tests__/wardrobeSync.test.ts` covers the sync layer
 degrading to a fallback rather than throwing when the service or Supabase is
 unreachable; `store/__tests__/wardrobeAccounts.test.ts` covers accounts,
 offline changes and uploads against a fake server. All are logic sitting in front of a paid API call or a
@@ -175,7 +175,7 @@ failure naming the cause, but a suite quietly vanishing from the run. Adding
 drops without a matching failure, suspect a new native import first.
 
 If you touched anything under `service/`, run its suite too — from that folder,
-and it takes under a second:
+which takes about half a minute:
 
 ```bash
 pytest
@@ -194,10 +194,12 @@ app/(tabs)/_layout.tsx   tab bar — a floating pill with try-on raised from its
 app/(tabs)/index.tsx     Home     — try-on landing: hero, the two steps, piece rail, last look
 app/(tabs)/style.tsx     Style    — hero, occasion chips, look rail, Colour DNA, stats
 app/(tabs)/wardrobe.tsx  Wardrobe — filters, 2-col masonry, add button, long-press delete
-app/(tabs)/builder.tsx   Looks    — three rails, live preview, Surprise me, Save look
+app/(tabs)/builder.tsx   Looks    — three rails, live preview, Surprise me, Save look, Saved looks
 app/(tabs)/profile.tsx   Profile  — avatar, Colour DNA, tags, measurements, toggles
 app/add-item.tsx         Add Piece modal  — photo picker, category, colour, occasions
 app/color-quiz.tsx       Colour Quiz modal — four questions, seasonal palette result
+app/saved-looks.tsx      Saved Looks modal — every saved look, try it on again or delete it
+app/measurements.tsx     Measurements modal — edit height, chest, waist, hips, shoe size
 
 constants/theme.ts       colours, type scale, spacing — the ONLY place for hexes
 constants/api.ts         the recommendation service's address and timeout
@@ -212,7 +214,8 @@ data/onboarding.ts       the three introduction slides: copy and photographs
 store/wardrobeSync.ts    pulls the account's wardrobe on sign-in, pushes local changes — see Account sync
 store/wardrobeMerge.ts   the three-way merge between this phone and the server
 store/__tests__/useTryOn.test.ts  the photo check on step three, both sides of every threshold
-store/__tests__/useWardrobe.test.ts  the migration that strips the old seed wardrobe's ids
+store/__tests__/tryOnSession.test.ts  nothing of a try-on survives sign-out
+store/__tests__/useWardrobe.test.ts  the migrations for old seed ids and made-up profile values
 store/__tests__/wardrobeSync.test.ts  pull/push degrading to a fallback rather than throwing
 store/__tests__/wardrobeAccounts.test.ts  accounts, offline changes and uploads never lose or mix data
 jest.setup.js            stands in for the native modules Jest has no device for
@@ -254,8 +257,8 @@ parallel without stepping on each other:
 | --- | --- | --- |
 | A | Style + Home | `app/(tabs)/style.tsx`, `app/(tabs)/index.tsx` |
 | B | Wardrobe + Add Piece | `app/(tabs)/wardrobe.tsx`, `app/add-item.tsx` |
-| C | Looks + Virtual try-on | `app/(tabs)/builder.tsx`, `app/try-on.tsx`, `components/TryOnSteps.tsx` |
-| D | Profile, Colour Quiz + shared components | `app/(tabs)/profile.tsx`, `app/color-quiz.tsx`, `components/`, `constants/` |
+| C | Looks + Virtual try-on | `app/(tabs)/builder.tsx`, `app/saved-looks.tsx`, `app/try-on.tsx`, `components/TryOnSteps.tsx` |
+| D | Profile, Colour Quiz + shared components | `app/(tabs)/profile.tsx`, `app/color-quiz.tsx`, `app/measurements.tsx`, `components/`, `constants/` |
 
 One rule: nobody edits `constants/theme.ts` or `store/useWardrobe.ts` on a feature
 branch without telling the group. Those two files are the shared contract.
@@ -325,7 +328,7 @@ reasoning.
 the store still runs the old random-within-category rule when the service
 cannot be reached, which is no longer equivalent to what the service does.
 `suggestOutfit()` therefore returns `{ items, styledOffline }` rather than a
-bare array, and Today shows a "Styled offline" note above the look when the
+bare array, and Style shows a "Styled offline" note above the look when the
 flag is set. The flag travels with the result instead of living in the store,
 so it cannot go stale against the look on screen.
 
@@ -383,6 +386,11 @@ the wait, and the result. `app/try-on.tsx` holds the order things happen in,
 resizing, encoding, and writing the result to a file so it can be shared and
 saved against the look.
 
+"Try it on" in Looks, or on a saved look, carries those pieces in as the
+starting selection; shoes are left out, and the choice can still be changed.
+The photograph, the selection and the result are all cleared on sign-out, so
+the next person on the same phone does not see them.
+
 Only the garment region is regenerated, so the face, hair, pose and background
 come through untouched — the thing the earlier Gemini implementation could not
 promise, because it composed a *new* photograph from references with nothing
@@ -400,11 +408,14 @@ See [service/README.md](service/README.md#how-the-try-on-works) for the model
 history, the category mapping and the arguments it is called with.
 
 The result screen offers **two different saves**, and the difference matters:
-*Save look* files it in the app's own Looks, which lives in app storage; *To
-photos* copies the image into the phone's photo library. Only the second makes
-a look permanent — the generated file sits in the cache directory, which the OS
-empties whenever it likes. Saving to photos asks for add-only permission, so
-the prompt is the small one and declining full library access still works.
+*Save look* keeps the picture with the look, inside the app, where it shows up
+under **Saved looks** (reached from Looks, or the count on Style); *To photos*
+copies it into the phone's photo library, which is the copy that outlives the
+app. The generated file starts in the cache directory, which the OS empties
+whenever it likes, so *Save look* copies it out first. That picture stays on the
+phone that made it: on another device the look lists its pieces without it.
+Saving to photos asks for add-only permission, so the prompt is the small one
+and declining full library access still works.
 
 **Whole outfits work** — pick a top and a bottom and both go on. The model fits
 one region per call, so this is two chained passes: the bottom half first, then
@@ -449,7 +460,8 @@ changed the same entry, this device wins. A `404` means there is no server
 record, and the local wardrobe is pushed.
 
 **Each account has its own copy on the phone.** Signing out puts the wardrobe
-aside, unsynced changes included, and the next account starts from its own.
+aside, unsynced changes included, and the next account starts from its own. Any
+try-on in progress is discarded at the same moment.
 
 Two limits, both one-time and only on an install that predates this: the first
 account to sign in claims whatever wardrobe was already on the phone, and its
@@ -481,7 +493,11 @@ have nothing to do with the database and keep working either way.
 
 Done:
 
-- All seven screens plus the try-on flow, wired to the shared store
+- The five tabs, four modals and the try-on flow, wired to the shared store
+- An introduction on first launch and a Welcome screen before sign-in
+- Saved looks can be browsed, tried on again and deleted
+- Style tags and measurements are edited by their owner; new accounts start with
+  neither, and the made-up values older installs carried are removed
 - Virtual try-on moved to the centre of the app: Home is the landing, and the
   tab bar's middle tab opens it from anywhere
 - Virtual try-on moved off Gemini onto a purpose-built try-on model, now
@@ -492,7 +508,7 @@ Done:
   figure this line used to quote was the superseded CatVTON, and understated
   what a demonstration actually waits for.)
 - The colour analysis feature — quiz, seasonal palettes, per-item match checker
-- Full design system and fifteen shared components
+- Full design system and eighteen shared components
 - Email and Google sign-in, both verified on a device
 - Real colour matching — CIEDE2000 in CIE Lab, served from `/match`, and checked
   end-to-end from a device: the same garment scores differently against two
@@ -504,7 +520,7 @@ Done:
   outerwear, cream, with the detected colour 1.6 from the swatch it was
   snapped to
 - Both offline fallbacks say so on screen, checked on a device with the service
-  stopped: Today shows "Styled offline", and the match checker drops the
+  stopped: Style shows "Styled offline", and the match checker drops the
   percentage entirely rather than showing a hashed one
 - Local persistence — the wardrobe survives an app restart
 - Typecheck, lint and a production bundle all pass
@@ -519,7 +535,7 @@ Done:
   account's wardrobe and photos persist independent of whether this machine
   is even on. (The API layer that reads and writes them is a separate
   question — see "Left".) Wired and covered by both test suites (191 passing
-  in `service/`, 33 in the app), and **verified end to end on a physical
+  in `service/`, 39 in the app), and **verified end to end on a physical
   device in Expo Go**: signed in,
   added a garment with its own photo, and watched both the item and the
   uploaded photo show up in Supabase's table editor and Storage browser —
@@ -548,6 +564,10 @@ Done:
 
 Left:
 
+- **A phone check of the newest changes.** Saved looks, the Measurements and
+  style tag editing, and "Try it on" from Looks pass the typecheck and were
+  clicked through in a browser with a stand-in wardrobe, but have not been run
+  on a device. Clearing a try-on on sign-out is covered by tests only.
 - **Somewhere to host the FastAPI service itself.** The database and photo
   storage are hosted on Supabase (see above) — this is specifically about the
   Python process that reads and writes them. It still runs on a laptop on the
@@ -578,8 +598,8 @@ saved — the actions are rebuilt on each launch.
 `app/_layout.tsx` holds the splash screen until both the fonts and the store have
 loaded, so the app never flashes an empty wardrobe before the saved one arrives.
 
-If you change the shape of the persisted data, bump `version` in the persist
-options and add a `migrate` function. Otherwise an already-installed app will
+If you change the shape of the persisted data, bump `version` (currently 5) in
+the persist options and add a `migrate` function. Otherwise an already-installed app will
 rehydrate into a state the new code does not expect. To wipe storage during
 development, uninstall the app or call `useWardrobe.persist.clearStorage()`.
 
@@ -636,22 +656,17 @@ shared development credentials. That is a deployment step, not a repair.
 
 **`Can't perform a React state update on a component that hasn't mounted yet`** —
 upstream in expo-router, not in this app. The state update is
-`onUnhandledLinking` in `expo-router/build/fork/useLinking.native.js`, where the
-promise from `getInitialURL()` resolves before the navigator has mounted. That
-provider sits *above* `app/_layout.tsx`, so nothing here causes it and nothing
-here can prevent it. The stack contains no frame from this project.
-
-It is also **development-only** — `warnAboutUpdateOnNotYetMountedFiberInDEV` is
-compiled out of production builds, and React applies the update once the
-component mounts, so nothing misbehaves. Tracked as
-[expo/expo#35224](https://github.com/expo/expo/issues/35224), and there is no
-version to move to: `57.0.19` is the latest stable in the 57 line and everything
-newer on npm is a 58 canary. It goes away when Expo fixes it.
+`onUnhandledLinking` in expo-router's `useLinking`, where the promise from
+`getInitialURL()` resolves before the navigator has mounted. That provider sits
+*above* `app/_layout.tsx`, so nothing here causes it and nothing here can prevent
+it. It is **development-only** and nothing misbehaves. Tracked as
+[expo/expo#35224](https://github.com/expo/expo/issues/35224). Seen on SDK 57 and
+not rechecked since the move to 58.
 
 ## Known gaps (say these out loud in the demo)
 
-- Accounts exist, but nothing is stored against them. The wardrobe is still
-  per-device — that needs a backend and a database.
+- **A saved look's picture does not sync.** The look and its pieces follow the
+  account; the try-on image stays on the phone that generated it.
 - Virtual try-on does one garment at a time, and only tops, bottoms, dresses
   and outerwear. **There is no head-to-toe look** — no open try-on model handles
   shoes or accessories, so the picker does not offer them. The fit it shows is
@@ -710,48 +725,29 @@ newer on npm is a 58 canary. It goes away when Expo fixes it.
   staying a two-terminal student project rather than one with its own secrets
   manager and row-level security policies. Fine for a submitted project, not
   for real people's photos in production.
-- **Web does not run.** iOS and Android are fine; `npx expo export` produces a
-  web bundle too, and it builds, but it throws
-  `Cannot use 'import.meta' outside a module` before rendering anything. The
-  generated `index.html` loads the bundle as a classic script while zustand's
-  devtools middleware — pulled in alongside `persist` from `zustand/middleware` —
-  ships `import.meta.env`. Only mention web if someone asks.
-- **`npm audit` reports 28 moderate vulnerabilities, and they are being left
-  alone deliberately.** See below for why that is the right call rather than
-  laziness.
+- **Web is not a target.** `npx expo export --platform web` builds and the
+  screens render in a browser, but the app as a whole has not been tested there,
+  sign-in included. iOS and Android are what this project is for.
+- **`npm audit` reports 27 moderate vulnerabilities, none high or critical, and
+  they are being left alone.** See below.
 
 Being upfront about these reads far better than being caught out.
 
 ### The `npm audit` findings
 
-Checked 4 September 2026, against Expo SDK 57.0.20 and `@clerk/expo` 4.6.5.
-This picture will change as those update — re-run `npm audit` before relying on
-it.
+Checked 14 December 2026, on Expo SDK 58.1.3. This picture will change as
+packages update — re-run `npm audit` before relying on it.
 
-28 flagged packages, but only **three actual advisories**, all moderate, none
-high or critical. Every one arrives through Expo's or Clerk's own dependency
-tree; none is a package this project chose.
+The 27 flagged packages trace back to advisories in just three:
 
-| advisory | reaches us through | runs in the app? |
+| package | what the advisories describe | reaches us through |
 | --- | --- | --- |
-| `uuid <11.1.1` — missing buffer bounds check | `expo-sharing` → `@expo/config-plugins` → `xcode` | **No.** `xcode` writes native iOS project files during `prebuild`; it never executes on a device |
-| `stream-json <=3.4.0` — O(depth²) filters, DoS | `@clerk/expo` → `@clerk/clerk-js` → `@solana/wallet-adapter-base` → `@solana/web3.js` → `jayson` | **No.** Solana wallet support inside Clerk; this app has no Web3 auth, so nothing imports it and Metro does not bundle it |
-| `decode-uri-component <=0.4.2` — DoS on malformed percent-encoding | `expo-router` → `query-string` | **Yes** — the only one that does. expo-router parses URLs, and this app handles OAuth redirects and deep links |
+| `css-what` | a selector parser that can be crashed or confused by crafted CSS selectors | `react-native-svg` → `css-select`. The app draws its own shapes and parses no outside CSS; the parser's code is not in the web bundle |
+| `glob` | file-matching flaws (cancellation and ignore-pattern handling) | `jest`, `jest-expo` — test tooling on the developer's computer |
+| `minimatch` | slow or incorrect pattern matching | `expo` → `@expo/fingerprint`, plus `jest` and `eslint` tooling — build and development tools |
 
-Only the third is worth a sentence in a viva, and the honest framing is that its
-impact is a hang in the user's *own* app after opening a malicious link — a
-client-side stall, not a server compromise or a data leak.
+**⚠️ Do not run `npm audit fix --force`.** The fixes npm offers are major version
+changes, including going *back* to `expo@52`, which would break the app.
 
-**⚠️ Do not run `npm audit fix --force`.** npm's proposed fix for the third is
-`expo-router@5.1.11`, flagged `isSemVerMajor`. This project is on **57.0.19**, so
-that is not an upgrade — it is a downgrade across dozens of major versions that
-would take the whole app with it. npm's resolver has no idea it is proposing
-that.
-
-`npm audit fix` without `--force` was run as a dry run and **changes nothing**:
-two advisories have no fix at all, and the third only "resolves" via that
-downgrade. There is no action available that improves the situation.
-
-So the position is: accept all three, and let them clear when Expo and Clerk bump
-their own transitive dependencies. A clean audit bought by breaking the router
-would be worse engineering than a documented one.
+So the position is: accept them, and let them clear when Expo,
+`react-native-svg` and the tooling update their own dependencies.

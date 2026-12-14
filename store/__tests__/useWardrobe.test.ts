@@ -9,7 +9,7 @@
  * device forever, or deletes something the user actually owns.
  */
 
-import { LEGACY_SEED_IDS, migrate } from "@/store/useWardrobe";
+import { LEGACY_SEED_IDS, migrate, withoutPlaceholders } from "@/store/useWardrobe";
 
 const PROFILE = {
   name: "Test",
@@ -70,5 +70,25 @@ describe("migrate", () => {
     // always at least ten digits. No legacy seed id should ever look like that,
     // or this migration could delete something the user actually owns.
     expect(LEGACY_SEED_IDS.some((id) => /-\d{10,}$/.test(id))).toBe(false);
+  });
+});
+
+const INVENTED = {
+  ...PROFILE,
+  styleTags: ["Minimal", "Tailored", "Warm neutrals"],
+  measurements: { height: "5'6\"", chest: "34\"", waist: "27\"", hips: "38\"", shoeSize: "8" },
+};
+
+describe("invented profile values", () => {
+  it("are cleared from an installed wardrobe", () => {
+    const result = migrate({ items: [], outfits: [], profile: INVENTED }, 4);
+
+    expect(result.profile.styleTags).toEqual([]);
+    expect(Object.values(result.profile.measurements)).toEqual(["", "", "", "", ""]);
+  });
+
+  it("stay once someone has edited any of them", () => {
+    const edited = { ...INVENTED, styleTags: ["Classic"] };
+    expect(withoutPlaceholders(edited)).toBe(edited);
   });
 });

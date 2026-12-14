@@ -7,6 +7,7 @@ import { router } from "expo-router";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { Button } from "@/components/Button";
+import { Chip } from "@/components/Chip";
 import { Screen } from "@/components/Screen";
 import { SectionHeader } from "@/components/SectionHeader";
 import { Toggle } from "@/components/Toggle";
@@ -27,10 +28,24 @@ const PREFERENCES: { key: "notifications" | "useMetric" | "includeAccessories"; 
   },
 ];
 
+const STYLE_TAGS = [
+  "Minimal",
+  "Tailored",
+  "Classic",
+  "Relaxed",
+  "Streetwear",
+  "Traditional",
+  "Sporty",
+  "Monochrome",
+  "Warm neutrals",
+  "Bold colour",
+];
+
 export default function ProfileScreen() {
   const profile = useWardrobe((state) => state.profile);
   const togglePreference = useWardrobe((state) => state.togglePreference);
   const setAvatarUri = useWardrobe((state) => state.setAvatarUri);
+  const updateProfile = useWardrobe((state) => state.updateProfile);
 
   const { signOut } = useAuth();
   const { user } = useUser();
@@ -61,6 +76,15 @@ export default function ProfileScreen() {
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
     if (!result.canceled) setAvatarUri(result.assets[0].uri);
   };
+
+  // A tag saved by another version of the app stays listed, so it can be removed.
+  const tagChoices = [...new Set([...STYLE_TAGS, ...profile.styleTags])];
+  const toggleTag = (tag: string) =>
+    updateProfile({
+      styleTags: profile.styleTags.includes(tag)
+        ? profile.styleTags.filter((other) => other !== tag)
+        : [...profile.styleTags, tag],
+    });
 
   const measurements = [
     { label: "Height", value: profile.measurements.height },
@@ -141,21 +165,19 @@ export default function ProfileScreen() {
       <View style={styles.section}>
         <SectionHeader title="Style tags" />
         <View style={styles.tagRow}>
-          {profile.styleTags.map((tag) => (
-            <View key={tag} style={styles.tag}>
-              <Text style={[type.caps, styles.tagLabel]}>{tag}</Text>
-            </View>
+          {tagChoices.map((tag) => (
+            <Chip key={tag} label={tag} selected={profile.styleTags.includes(tag)} onPress={() => toggleTag(tag)} />
           ))}
         </View>
       </View>
 
       <View style={styles.section}>
-        <SectionHeader title="Measurements" />
+        <SectionHeader title="Measurements" action="Edit" onAction={() => router.push("/measurements")} />
         <View style={styles.list}>
           {measurements.map(({ label, value }) => (
             <View key={label} style={styles.measurementRow}>
               <Text style={type.body}>{label}</Text>
-              <Text style={[type.h5, styles.measurementValue]}>{value}</Text>
+              <Text style={[type.h5, styles.measurementValue, !value && styles.ash]}>{value || "Not set"}</Text>
             </View>
           ))}
         </View>
@@ -254,8 +276,6 @@ const styles = StyleSheet.create({
   dnaPromptCta: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.lg },
 
   tagRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.lg },
-  tag: { borderWidth: 1, borderColor: inkAlpha.a15, paddingHorizontal: 14, paddingVertical: spacing.sm },
-  tagLabel: { color: colors.smoke },
 
   list: { marginTop: spacing.md },
   measurementRow: {

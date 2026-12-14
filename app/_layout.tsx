@@ -60,10 +60,12 @@ function RootNavigator() {
     >
       <Stack.Protected guard={isSignedIn}>
         <Stack.Screen name="(tabs)" />
-        {/* Both modals draw their own headers, so the Stack supplies the
+        {/* The modals draw their own headers, so the Stack supplies the
             presentation and nothing else. */}
         <Stack.Screen name="add-item" options={{ presentation: "modal" }} />
         <Stack.Screen name="color-quiz" options={{ presentation: "modal" }} />
+        <Stack.Screen name="saved-looks" options={{ presentation: "modal" }} />
+        <Stack.Screen name="measurements" options={{ presentation: "modal" }} />
         {/* Full screen rather than a modal card: the result is meant to fill
             the display, and a sheet with the wardrobe showing behind it would
             undercut that. */}

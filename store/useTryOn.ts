@@ -21,7 +21,7 @@ import * as MediaLibrary from "expo-media-library/legacy";
 import * as Sharing from "expo-sharing";
 import { Platform, Image as RNImage } from "react-native";
 import { create } from "zustand";
-import { toggleInOutfit, WardrobeItem } from "@/data/wardrobe";
+import { canTryOn, toggleInOutfit, WardrobeItem } from "@/data/wardrobe";
 import { useWardrobe } from "./useWardrobe";
 
 /**
@@ -236,6 +236,13 @@ interface TryOnState {
    */
   toggleItem: (item: WardrobeItem, selected: WardrobeItem[]) => void;
   clearItems: () => void;
+  /**
+   * Start from pieces chosen elsewhere (Looks, a saved look). Anything try-on
+   * cannot wear is dropped, and two pieces for one part of the body keep the last.
+   */
+  wear: (pieces: WardrobeItem[]) => void;
+  /** Forget everything, for when the account changes. */
+  reset: () => void;
   useSamplePhoto: () => void;
   pickPhoto: (source: "camera" | "library") => Promise<void>;
   /** Returns the file URI of the generated look, or null. */
@@ -249,6 +256,9 @@ interface TryOnState {
   changePhoto: () => void;
   clearError: () => void;
 }
+
+/** Counts resets, so work started for one account cannot land in the next one. */
+let session = 0;
 
 export const useTryOn = create<TryOnState>()((set, get) => {
   /**
@@ -298,6 +308,20 @@ export const useTryOn = create<TryOnState>()((set, get) => {
   toggleItem: (item, selected) =>
     set({ itemIds: toggleInOutfit(selected, item).map((piece) => piece.id) }),
   clearItems: () => set({ itemIds: [] }),
+  wear: (pieces) =>
+    set({ itemIds: pieces.filter(canTryOn).reduce(toggleInOutfit, [] as WardrobeItem[]).map((piece) => piece.id) }),
+  reset: () => {
+    session += 1;
+    set({
+      photo: undefined,
+      photoConcern: undefined,
+      itemIds: [],
+      result: undefined,
+      resultMimeType: "image/png",
+      status: "idle",
+      error: null,
+    });
+  },
   useSamplePhoto: () => {
     void adopt(TRY_ON_DEMO_PHOTO);
   },
@@ -314,6 +338,7 @@ export const useTryOn = create<TryOnState>()((set, get) => {
 
   pickPhoto: async (source) => {
     set({ error: null });
+    const startedIn = session;
 
     const permission =
       source === "camera"
@@ -338,7 +363,7 @@ export const useTryOn = create<TryOnState>()((set, get) => {
     // The picker already gives dimensions, but going through `adopt` keeps one
     // path for every photo — camera, gallery, sample — so a warning can never
     // apply to one source and quietly not the others.
-    if (!picked.canceled) await adopt(picked.assets[0].uri);
+    if (!picked.canceled && session === startedIn) await adopt(picked.assets[0].uri);
   },
 
   generate: async (items) => {
@@ -360,6 +385,7 @@ export const useTryOn = create<TryOnState>()((set, get) => {
     }
 
     set({ status: "generating", error: null, result: undefined });
+    const startedIn = session;
 
     try {
       const person = await encode(photo, PERSON_EDGE);
@@ -376,9 +402,14 @@ export const useTryOn = create<TryOnState>()((set, get) => {
         }))
       );
 
+      // Signed out while encoding: stop before the call that costs money.
+      if (session !== startedIn) return null;
+
       const outcome = await useWardrobe
         .getState()
         .generateTryOn(person, "image/jpeg", garments);
+
+      if (session !== startedIn) return null;
 
       if (!outcome.ok) {
         set({ error: outcome.message, status: "failed" });
@@ -395,6 +426,7 @@ export const useTryOn = create<TryOnState>()((set, get) => {
       file.create({ overwrite: true });
       // Asynchronous since SDK 58: the result screen must not open a half-written file.
       await file.write(outcome.image, { encoding: "base64" });
+      if (session !== startedIn) return null;
 
       set({ result: file.uri, resultMimeType: outcome.mimeType, status: "ready" });
       return file.uri;
@@ -402,6 +434,7 @@ export const useTryOn = create<TryOnState>()((set, get) => {
       // Resizing can fail on a file the picker handed us but the OS cannot
       // decode. Nothing to retry, so say so.
       console.warn("[stylist] try-on could not be prepared:", err);
+      if (session !== startedIn) return null;
       set({ error: "Something went wrong preparing your look. Try again.", status: "failed" });
       return null;
     }
@@ -460,3 +493,25 @@ export const useTryOn = create<TryOnState>()((set, get) => {
   },
   };
 });
+
+// A try-on holds a photograph of whoever took it, so it ends with their session.
+// The wardrobe's owner changes on every sign-out and account switch.
+useWardrobe.subscribe((state, previous) => {
+  if (previous.ownerId && state.ownerId !== previous.ownerId) useTryOn.getState().reset();
+});
+
+/**
+ * Copy a result out of the cache, which the OS empties when it likes, so a
+ * saved look keeps its picture. Falls back to the original if the copy fails.
+ */
+export async function keepLook(uri: string): Promise<string> {
+  try {
+    const source = new File(uri);
+    const kept = new File(Paths.document, source.name);
+    if (!kept.exists) await source.copy(kept);
+    return kept.uri;
+  } catch (err) {
+    console.warn("[stylist] could not keep the look's picture:", err);
+    return uri;
+  }
+}

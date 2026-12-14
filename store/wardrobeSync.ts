@@ -3,7 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { File, UploadType } from "expo-file-system";
 import { useEffect, useRef } from "react";
 import { API_BASE_URL, IMAGE_UPLOAD_TIMEOUT_MS, WARDROBE_SYNC_TIMEOUT_MS } from "@/constants/api";
-import { DEFAULT_PROFILE, useWardrobe, WardrobeBlob, WardrobeItem } from "./useWardrobe";
+import { DEFAULT_PROFILE, useWardrobe, WardrobeBlob, WardrobeItem, withoutPlaceholders } from "./useWardrobe";
 import { mergeWardrobe, same, withoutNulls } from "./wardrobeMerge";
 
 /**
@@ -230,6 +230,11 @@ export async function syncWardrobe(token: string, userId: string): Promise<void>
     const merged = mergeWardrobe(useWardrobe.getState().syncBase, local, server);
     if (!same(merged, local)) useWardrobe.setState(merged);
   }
+
+  // A record written by an older app still carries the invented profile values.
+  const { profile } = useWardrobe.getState();
+  const cleared = withoutPlaceholders(profile);
+  if (cleared !== profile) useWardrobe.setState({ profile: cleared });
 
   const { items: before } = useWardrobe.getState();
   const { items: after, changed } = await backfillImages(token, before);

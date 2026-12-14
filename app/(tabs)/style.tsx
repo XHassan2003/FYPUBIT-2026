@@ -248,10 +248,17 @@ export default function StyleScreen() {
         <SectionHeader title="At a glance" />
         <View style={styles.statsRow}>
           {stats.map((stat, index) => (
-            <View key={stat.label} style={[styles.stat, index > 0 && styles.statDivided]}>
+            // Only "Saved looks" leads anywhere; the other two are plain figures.
+            <Pressable
+              key={stat.label}
+              disabled={stat.label !== "Saved looks"}
+              accessibilityRole={stat.label === "Saved looks" ? "button" : undefined}
+              onPress={() => router.push("/saved-looks")}
+              style={[styles.stat, index > 0 && styles.statDivided]}
+            >
               <Text style={type.numeral}>{stat.value}</Text>
               <Text style={[type.eyebrow, styles.ash, styles.statLabel]}>{stat.label}</Text>
-            </View>
+            </Pressable>
           ))}
         </View>
       </View>

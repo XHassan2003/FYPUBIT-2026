@@ -9,7 +9,8 @@ import { GarmentThumb } from "@/components/GarmentThumb";
 import { Screen } from "@/components/Screen";
 import { SectionHeader } from "@/components/SectionHeader";
 import { colors, gutter, inkAlpha, paperAlpha, spacing, type } from "@/constants/theme";
-import { Category, WardrobeItem } from "@/data/wardrobe";
+import { canTryOn, Category, WardrobeItem } from "@/data/wardrobe";
+import { useTryOn } from "@/store/useTryOn";
 import { useWardrobe } from "@/store/useWardrobe";
 import { HangerIcon } from "@/components/HangerIcon";
 
@@ -24,6 +25,8 @@ const RAILS: { category: Category; label: string }[] = [
 export default function BuilderScreen() {
   const items = useWardrobe((state) => state.items);
   const saveOutfit = useWardrobe((state) => state.saveOutfit);
+  const savedCount = useWardrobe((state) => state.outfits.length);
+  const wear = useTryOn((state) => state.wear);
 
   const [selection, setSelection] = useState<Partial<Record<Category, WardrobeItem>>>({});
   const [saved, setSaved] = useState(false);
@@ -33,7 +36,14 @@ export default function BuilderScreen() {
     [selection]
   );
 
-  const wearable = useMemo(() => chosen.filter((item) => item.image), [chosen]);
+  // Shoes, and anything without a photograph, cannot be tried on.
+  const wearable = useMemo(() => chosen.filter(canTryOn), [chosen]);
+
+  const tryOn = () => {
+    wear(wearable);
+    // The flow falls back to the photo step if there is no photo yet.
+    router.push({ pathname: "/try-on", params: { step: "confirm" } });
+  };
 
   const pick = (item: WardrobeItem) =>
     setSelection((prev) => ({
@@ -69,6 +79,9 @@ export default function BuilderScreen() {
         <Text style={[type.body, styles.lede]}>
           Layer a look piece by piece, or let the shuffle make the first move.
         </Text>
+        <View style={styles.savedLink}>
+          <Button label={`Saved looks (${savedCount})`} variant="ghost" onPress={() => router.push("/saved-looks")} />
+        </View>
       </View>
 
       <View style={styles.stageSection}>
@@ -111,25 +124,19 @@ export default function BuilderScreen() {
           </View>
         </View>
 
-        {/* The try-on takes one piece, so the first of the look that has a
-            photograph goes through as the starting selection — it can be
-            changed on the way. A silhouette tells the generator nothing. */}
+        {/* The top and bottom picked here go through as the starting
+            selection, and can be changed on the way. */}
         <View style={styles.tryOn}>
           <Button
             label="Try it on"
             variant="secondary"
             disabled={wearable.length === 0}
-            onPress={() =>
-              router.push({
-                pathname: "/try-on",
-                params: { item: wearable[0]?.id },
-              })
-            }
+            onPress={tryOn}
             icon={<HangerIcon size={14} color={colors.ink} />}
           />
           {chosen.length > 0 && wearable.length === 0 ? (
             <Text style={[type.small, styles.tryOnNote]}>
-              None of these pieces have a photo yet — add one and you can see it on yourself.
+              Try-on needs a top or bottom with a photo. Shoes cannot be tried on.
             </Text>
           ) : null}
         </View>
@@ -195,6 +202,7 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: gutter, paddingTop: spacing.xxl },
   title: { marginTop: 10 },
   lede: { marginTop: 14, maxWidth: 320 },
+  savedLink: { marginTop: spacing.lg, paddingBottom: spacing.sm },
 
   stageSection: { marginTop: spacing.xl + spacing.xs, paddingHorizontal: gutter },
   stage: { borderWidth: 1, borderColor: inkAlpha.a10, overflow: "hidden" },

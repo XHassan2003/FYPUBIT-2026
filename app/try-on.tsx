@@ -15,7 +15,7 @@ import {
 } from "@/components/TryOnSteps";
 import { colors, spacing } from "@/constants/theme";
 import { canTryOn, Category, Occasion, WardrobeItem } from "@/data/wardrobe";
-import { useTryOn } from "@/store/useTryOn";
+import { keepLook, useTryOn } from "@/store/useTryOn";
 import { useWardrobe } from "@/store/useWardrobe";
 
 /**
@@ -52,7 +52,7 @@ const SLOW_AFTER_TICKS = 7;
 const TOAST_MS = 2400;
 
 export default function TryOnScreen() {
-  const params = useLocalSearchParams<{ item?: string; step?: string; occasion?: string }>();
+  const params = useLocalSearchParams<{ step?: string; occasion?: string }>();
 
   const wardrobe = useWardrobe((state) => state.items);
   const saveOutfit = useWardrobe((state) => state.saveOutfit);
@@ -143,15 +143,16 @@ export default function TryOnScreen() {
     setStep(uri ? "result" : "confirm");
   };
 
-  const onSave = () => {
-    if (!result || selected.length === 0) return;
+  const onSave = async () => {
+    if (!result || saved || selected.length === 0) return;
+    // Marked first, so a second tap during the copy cannot save it twice.
+    setSaved(true);
     const occasion = (params.occasion as Occasion) ?? selected[0].occasions[0] ?? "casual";
     saveOutfit(
       selected.map((piece) => piece.id),
       occasion,
-      result
+      await keepLook(result)
     );
-    setSaved(true);
     setToast("Saved to your looks");
   };
 
