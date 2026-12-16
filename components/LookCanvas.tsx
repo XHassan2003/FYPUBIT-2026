@@ -5,7 +5,7 @@ import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
 import { GarmentSilhouette } from "@/components/GarmentSilhouette";
 import { colors, gradients, paperAlpha, shadow, spacing, type } from "@/constants/theme";
 import { harmonyVerdict, lookHarmony } from "@/data/harmony";
-import { Category, WardrobeItem } from "@/data/wardrobe";
+import { bodySlot, BodySlot, Category, WardrobeItem } from "@/data/wardrobe";
 
 /**
  * A look laid out head to foot, as a stylist would pin it up.
@@ -36,6 +36,16 @@ const FRAMES: Record<Category, Frame> = {
 // Shoes move across when a one-piece takes the left side.
 const SHOES_BESIDE_DRESS: Frame = { left: "55%", top: "52%", width: "40%", height: "30%", tilt: 4, layer: 3 };
 
+// With two or three accessories they take smaller prints, and the bottom moves
+// down to make room. In order: head, face, anything else.
+const STACKED_ACCESSORIES: Frame[] = [
+  { left: "62%", top: "7%", width: "31%", height: "21%", tilt: 6, layer: 4 },
+  { left: "59%", top: "29%", width: "31%", height: "17%", tilt: -4, layer: 4 },
+  { left: "36%", top: "59%", width: "27%", height: "19%", tilt: -6, layer: 5 },
+];
+const BOTTOMS_UNDER_ACCESSORIES: Frame = { left: "47%", top: "47%", width: "47%", height: "39%", tilt: 3, layer: 1 };
+const ACCESSORY_ORDER = ["head", "face", "extra"];
+
 const LABELS: Record<Category, string> = {
   tops: "Top",
   outerwear: "Layer",
@@ -47,9 +57,9 @@ const LABELS: Record<Category, string> = {
 
 interface LookCanvasProps {
   pieces: WardrobeItem[];
-  /** Categories whose card is still shuffling. */
-  spinning: Category[];
-  onSwap: (category: Category) => void;
+  /** Parts of the outfit whose card is still shuffling. */
+  spinning: BodySlot[];
+  onSwap: (piece: WardrobeItem) => void;
   onRemove: (item: WardrobeItem) => void;
 }
 
@@ -64,8 +74,16 @@ export function LookCanvas({ pieces, spinning, onSwap, onRemove }: LookCanvasPro
   }
   if (!has("shoes")) gaps.push("shoes");
 
-  const frameFor = (category: Category) =>
-    category === "shoes" && has("dresses") ? SHOES_BESIDE_DRESS : FRAMES[category];
+  const accessories = pieces
+    .filter((piece) => piece.category === "accessories")
+    .sort((a, b) => ACCESSORY_ORDER.indexOf(bodySlot(a)!) - ACCESSORY_ORDER.indexOf(bodySlot(b)!));
+  const stacked = accessories.length > 1;
+
+  const frameFor = (category: Category) => {
+    if (category === "shoes" && has("dresses")) return SHOES_BESIDE_DRESS;
+    if (category === "bottoms" && stacked) return BOTTOMS_UNDER_ACCESSORIES;
+    return FRAMES[category];
+  };
 
   const score = spinning.length === 0 ? lookHarmony(pieces.map((piece) => piece.color)) : null;
 
@@ -90,18 +108,22 @@ export function LookCanvas({ pieces, spinning, onSwap, onRemove }: LookCanvasPro
       })}
 
       {pieces.map((piece) => {
-        const frame = frameFor(piece.category);
-        const shuffling = spinning.includes(piece.category);
+        const slot = bodySlot(piece)!;
+        const frame =
+          stacked && piece.category === "accessories"
+            ? STACKED_ACCESSORIES[accessories.indexOf(piece)]
+            : frameFor(piece.category);
+        const shuffling = spinning.includes(slot);
         return (
           // A new key once a card settles, so it lands with a spring.
           <Animated.View
-            key={shuffling ? `spin-${piece.category}` : piece.id}
+            key={shuffling ? `spin-${slot}` : piece.id}
             entering={ZoomIn.springify().damping(14)}
             style={[styles.slot, place(frame)]}
           >
             {/* Tilted on an inner view: the entering animation owns the outer transform. */}
             <Pressable
-              onPress={() => onSwap(piece.category)}
+              onPress={() => onSwap(piece)}
               onLongPress={() => onRemove(piece)}
               disabled={spinning.length > 0}
               accessibilityRole="button"

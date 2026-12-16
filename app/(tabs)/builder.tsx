@@ -12,6 +12,8 @@ import { Screen } from "@/components/Screen";
 import { SectionHeader } from "@/components/SectionHeader";
 import { colors, gutter, spacing, type } from "@/constants/theme";
 import {
+  bodySlot,
+  BodySlot,
   canTryOn,
   Category,
   Occasion,
@@ -60,7 +62,7 @@ export default function BuilderScreen() {
   const [saved, setSaved] = useState(false);
   const [occasion, setOccasion] = useState<Occasion>("casual");
   const [styling, setStyling] = useState(false);
-  const [spinning, setSpinning] = useState<Category[]>([]);
+  const [spinning, setSpinning] = useState<BodySlot[]>([]);
   const [offline, setOffline] = useState(false);
 
   // The shuffle runs on a timer, so it has to notice the screen going away.
@@ -99,11 +101,15 @@ export default function BuilderScreen() {
     setSelection((prev) => toggleInOutfit(prev, item));
   };
 
+  // Pieces that could stand in for this one: a cap for a cap, not for glasses.
+  const alike = (piece: WardrobeItem) =>
+    items.filter((item) => item.category === piece.category && bodySlot(item) === bodySlot(piece));
+
   /** Move one card of the look on to the next piece of its kind. */
-  const swap = (category: Category) => {
-    const pool = items.filter((item) => item.category === category);
+  const swap = (piece: WardrobeItem) => {
+    const pool = alike(piece);
     if (pool.length < 2) return;
-    const current = pool.findIndex((item) => item.id === picked(category)?.id);
+    const current = pool.findIndex((item) => item.id === piece.id);
     pick(pool[(current + 1) % pool.length]);
   };
 
@@ -133,8 +139,8 @@ export default function BuilderScreen() {
       if (mounted.current) setOffline(result.styledOffline);
     });
 
-    const random = (category: Category) => {
-      const pool = items.filter((item) => item.category === category);
+    const random = (piece: WardrobeItem) => {
+      const pool = alike(piece);
       return pool[Math.floor(Math.random() * pool.length)];
     };
 
@@ -152,9 +158,9 @@ export default function BuilderScreen() {
       if (!reducedMotion) {
         // Until the answer lands, shuffle a random look; after, its own slots.
         const reel = look
-          ? look.map((piece, index) => (index < settled ? piece : random(piece.category)))
+          ? look.map((piece, index) => (index < settled ? piece : random(piece)))
           : shuffleOutfit(items, includeAccessories);
-        setSpinning(reel.slice(look ? settled : 0).map((piece) => piece.category));
+        setSpinning(reel.slice(look ? settled : 0).map((piece) => bodySlot(piece) as BodySlot));
         setSelection(reel);
       }
       await pause(TICK_MS);
@@ -270,7 +276,7 @@ export default function BuilderScreen() {
             ) : (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.railRow}>
                 {rail.map((item) => {
-                  const isSelected = picked(category)?.id === item.id;
+                  const isSelected = selection.some((piece) => piece.id === item.id);
                   return (
                     <Pressable
                       key={item.id}

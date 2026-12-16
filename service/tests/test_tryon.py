@@ -63,12 +63,13 @@ def test_an_outfit_with_no_garments_is_refused():
 
 
 def test_more_pieces_than_an_outfit_has_are_refused_before_spending_anything():
-    """Top, bottom, shoes and an accessory is everything; a fifth has nowhere to go."""
+    """Top, bottom, shoes and three accessories is everything; a seventh has nowhere to go."""
     with pytest.raises(VisionFailed, match="at most"):
         generate_try_on(
             FAKE,
             "image/jpeg",
-            [garment(category=c) for c in ("tops", "bottoms", "shoes", "accessories", "outerwear")],
+            [garment(category=c) for c in ("tops", "bottoms", "shoes", "outerwear")]
+            + [garment(name, "accessories") for name in ("Cap", "Glasses", "Bag")],
         )
 
 
@@ -570,14 +571,37 @@ def test_an_accessory_goes_on_with_the_outfit(monkeypatch):
     assert "may cover part of the face" in prompt
 
 
-def test_only_one_accessory_at_a_time(monkeypatch):
+def test_a_cap_glasses_and_a_bag_are_worn_together(monkeypatch):
+    calls = capture(monkeypatch)
+
+    generate_try_on(
+        FAKE,
+        "image/jpeg",
+        [
+            garment("Leather Tote", "accessories"),
+            garment("Aviator Sunglasses", "accessories"),
+            garment("Mesh Trucker Cap", "accessories"),
+        ],
+    )
+
+    prompt = calls[0][1]["prompt"]
+    assert 'Image 2 (called "Mesh Trucker Cap")' in prompt
+    assert 'Image 3 (called "Aviator Sunglasses")' in prompt
+    assert 'Image 4 (called "Leather Tote")' in prompt
+
+
+@pytest.mark.parametrize(
+    "first, second",
+    [("Trucker Cap", "Bucket Hat"), ("Sunglasses", "Reading Glasses"), ("Tote Bag", "Belt")],
+)
+def test_two_accessories_for_the_same_place_are_refused(monkeypatch, first, second):
     calls = capture(monkeypatch)
 
     with pytest.raises(VisionFailed, match="same part of the outfit"):
         generate_try_on(
             FAKE,
             "image/jpeg",
-            [garment("Cap", "accessories"), garment("Glasses", "accessories")],
+            [garment(first, "accessories"), garment(second, "accessories")],
         )
 
     assert calls == []

@@ -87,9 +87,15 @@ it("starts from the picked pieces, leaving out what try-on cannot wear", () => {
   expect(useTryOn.getState().itemIds).toEqual(["shirt", "jeans", "boots"]);
 });
 
-it("wears one accessory at a time", () => {
-  useTryOn.getState().wear([piece("shirt", "tops"), piece("cap", "accessories"), piece("glasses", "accessories")]);
-  expect(useTryOn.getState().itemIds).toEqual(["shirt", "glasses"]);
+it("wears a cap and glasses together, but only one of each", () => {
+  const accessory = (id: string, name: string) => ({ ...piece(id, "accessories"), name });
+  useTryOn.getState().wear([
+    accessory("cap", "Mesh Trucker Cap"),
+    accessory("shades", "Aviator Sunglasses"),
+    accessory("bag", "Leather Tote"),
+    accessory("hat", "Bucket Hat"),
+  ]);
+  expect(useTryOn.getState().itemIds).toEqual(["shades", "bag", "hat"]);
 });
 
 it("swaps a top and bottom for a one-piece, keeping the shoes", () => {

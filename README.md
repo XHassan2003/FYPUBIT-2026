@@ -417,10 +417,11 @@ phone that made it: on another device the look lists its pieces without it.
 Saving to photos asks for add-only permission, so the prompt is the small one
 and declining full library access still works.
 
-**Whole outfits work** — pick a top, a bottom, shoes and one accessory (a cap,
+**Whole outfits work** — pick a top, a bottom, shoes and accessories (a cap,
 glasses, a bag) and they all go on in one generation. One piece per part of the body, so a shirt and a coat cannot
 both be picked; a one-piece such as a kameez takes the place of top and bottom
-and can still be worn with shoes. Only one accessory at a time, and small ones
+and can still be worn with shoes. One accessory each for the head, the face and
+anywhere else, told apart by the piece's name ("Cap", "Sunglasses"); small ones
 such as glasses are the likeliest to come out vague in a full-length photo. A
 piece also needs **a photograph**: a silhouette tells the model nothing.
 
@@ -489,7 +490,7 @@ Done:
   neither, and the made-up values older installs carried are removed
 - Virtual try-on moved to the centre of the app: Home is the landing, and the
   tab bar's middle tab opens it from anywhere
-- Virtual try-on fits a top, a bottom, shoes and an accessory in one call on
+- Virtual try-on fits a top, a bottom, shoes and accessories in one call on
   **Nano Banana Pro**. FASHN v1.6, the model before it, is still in the code: run end to end on
   real photographs it took **19–22s** for one garment and **45–57s** for two.
 - The colour analysis feature — quiz, seasonal palettes, per-item match checker
@@ -519,7 +520,7 @@ Done:
   bucket both live on Supabase's infrastructure, not this laptop, so the
   account's wardrobe and photos persist independent of whether this machine
   is even on. (The API layer that reads and writes them is a separate
-  question — see "Left".) Wired and covered by both test suites (198 passing
+  question — see "Left".) Wired and covered by both test suites (201 passing
   in `service/`, 51 in the app), and **verified end to end on a physical
   device in Expo Go**: signed in,
   added a garment with its own photo, and watched both the item and the
@@ -656,7 +657,8 @@ not rechecked since the move to 58.
 - **A saved look's picture does not sync.** The look and its pieces follow the
   account; the try-on image stays on the phone that generated it.
 - Virtual try-on **redraws the whole photograph**, so a face, a body shape or a
-  print can come out slightly different. It wears one accessory at a time, and
+  print can come out slightly different. It tells a cap from glasses only by
+  the piece's name, and
   the fit it shows is plausible drape, not a measurement.
 - The outfit recommender **weighs a dress against separates by variance, not
   just by merit.** `build_outfit` scores a dress-and-shoes core against a

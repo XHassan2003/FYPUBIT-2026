@@ -187,7 +187,8 @@ def try_on(request: TryOnRequest) -> TryOnResponse:
     so the app gives it a much longer budget and says what it is doing while it
     waits.
 
-    `garments` is up to four pieces: a top, a bottom, shoes and an accessory. A
+    `garments` is up to six pieces: a top, a bottom, shoes and accessories for
+    the head, the face and one other place. A
     piece the model cannot wear is refused before anything is spent.
     """
     try:

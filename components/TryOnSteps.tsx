@@ -223,7 +223,7 @@ function describeOutfit(selected: WardrobeItem[]): string {
     return bodySlot(only) === "whole" ? `${only.name} — a whole look` : only.name;
   }
   // Ordered for reading, head to foot, whatever order they were tapped in.
-  return (["whole", "upper", "lower", "feet", "extra"] as const)
+  return (["head", "face", "whole", "upper", "lower", "feet", "extra"] as const)
     .map((slot) => selected.find((piece) => bodySlot(piece) === slot)?.name)
     .filter(Boolean)
     .join(" + ");
@@ -247,8 +247,8 @@ export function ItemStep({
         <Text style={[type.h1, styles.stepTitle]}>Choose your</Text>
         <Text style={[type.heroItalic, styles.stepTitleItalic]}>look.</Text>
         <Text style={[type.body, styles.stepBlurb]}>
-          Everything here is already yours. Pick a top, a bottom, shoes and one
-          accessory, or a single piece on its own.
+          Everything here is already yours. Pick a top, a bottom, shoes and
+          accessories (a cap, glasses, a bag), or a single piece on its own.
         </Text>
       </View>
 
@@ -415,7 +415,13 @@ export function ConfirmStep({
               <GarmentThumb
                 key={piece.id}
                 item={piece}
-                style={items.length > 1 ? styles.pairImageStacked : styles.pairImage}
+                style={
+                  items.length > 4
+                    ? styles.pairImageThird
+                    : items.length > 1
+                      ? styles.pairImageStacked
+                      : styles.pairImage
+                }
               />
             ))}
           </View>
@@ -1140,12 +1146,10 @@ const styles = StyleSheet.create({
   // Two garments side by side where there used to be one. Each takes an equal
   // share of the width, and keeping the aspect ratio means the row stays the
   // same height as the "You" panel beside it whether it holds one piece or two.
-  pairStack: { flexDirection: "row", gap: spacing.xs },
-  pairImageStacked: {
-    flex: 1,
-    aspectRatio: 3 / 4,
-    backgroundColor: colors.sand,
-  },
+  // A grid with set widths: one row of six would squash each piece to a sliver.
+  pairStack: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
+  pairImageStacked: { width: "48%", aspectRatio: 3 / 4, backgroundColor: colors.sand },
+  pairImageThird: { width: "31%", aspectRatio: 3 / 4, backgroundColor: colors.sand },
 
   outfitSummary: {
     marginBottom: spacing.md,

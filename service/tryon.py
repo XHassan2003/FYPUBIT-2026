@@ -58,6 +58,7 @@ import io
 import logging
 import math
 import os
+import re
 import time
 from typing import NoReturn, Optional
 
@@ -130,8 +131,8 @@ FASHN_CATEGORIES = {
     "outerwear": "tops",
 }
 
-# A full outfit: bottom, top, shoes and one accessory. Under FASHN the last two
-# are refused, so it is two, and each of those is its own chained pass.
+# A full outfit: bottom, top, shoes and three accessories (head, face and one
+# other). Under FASHN shoes and accessories are refused, so it is two, and each of those is its own chained pass.
 #
 # **Chaining reverses an earlier decision, and the reason it reverses is the model.**
 # Under CatVTON chaining was rejected outright: the second pass treats the first
@@ -156,7 +157,7 @@ FASHN_CATEGORIES = {
 # two something to smear, and because pass two's canvas *is* pass one's output
 # there is nothing downstream to correct it — errors accumulate across passes
 # rather than averaging out. Ordinary clothes chain fine.
-MAX_GARMENTS = 4
+MAX_GARMENTS = 6
 
 # Which part of the body a garment occupies, for deciding what can be worn
 # together. Keyed by the app's own categories, not FASHN's, because two app
@@ -172,9 +173,17 @@ BODY_SLOTS = {
     # one garment fighting another for the same pixels.
     "dresses": "whole",
     "shoes": "feet",
-    # One slot for all of them: a cap or glasses, not both.
+    # Unless the name says it goes on the head or face, see `_slot`.
     "accessories": "extra",
 }
+
+# There is no field for where an accessory is worn, so its name says. The same
+# two patterns are in data/wardrobe.ts.
+HEADWEAR = re.compile(r"\b(cap|hat|beanie|beret|fedora|turban|topi|snapback)s?\b", re.IGNORECASE)
+EYEWEAR = re.compile(
+    r"\b(sunglass(es)?|eyeglass(es)?|glasses|spectacles|shades|goggles|aviators?|wayfarers?)\b",
+    re.IGNORECASE,
+)
 
 # The order passes run in, lower body first.
 #
@@ -182,7 +191,7 @@ BODY_SLOTS = {
 # bottom — a shirt falls over a waistband, not under it. Running tops last lets
 # that overlap render naturally instead of having trousers drawn on top of a
 # shirt that was already placed.
-SLOT_ORDER = ["lower", "upper", "whole", "feet", "extra"]
+SLOT_ORDER = ["lower", "upper", "whole", "feet", "head", "face", "extra"]
 
 # The speed/quality trade, and the reason to be on this model at all.
 #
@@ -308,6 +317,17 @@ def _check_wearable(category: Optional[str]) -> None:
         )
 
 
+def _slot(garment: dict) -> str:
+    """Which part of the body this piece takes up."""
+    if garment["category"] == "accessories":
+        name = garment.get("name") or ""
+        if HEADWEAR.search(name):
+            return "head"
+        if EYEWEAR.search(name):
+            return "face"
+    return BODY_SLOTS[garment["category"]]
+
+
 def _ordered_for_chaining(garments: list[dict]) -> list[dict]:
     """Check the outfit is wearable, and put it in the order to render it.
 
@@ -330,7 +350,7 @@ def _ordered_for_chaining(garments: list[dict]) -> list[dict]:
         # Raises for an unknown or unwearable category, and names it.
         _check_wearable(category)
 
-        slot = BODY_SLOTS[category]
+        slot = _slot(garment)
         if slot in seen:
             raise VisionFailed(
                 f"You have picked two things for the same part of the outfit — "
@@ -345,7 +365,7 @@ def _ordered_for_chaining(garments: list[dict]) -> list[dict]:
             f"be worn with {others}. Try it by itself."
         )
 
-    return sorted(garments, key=lambda g: SLOT_ORDER.index(BODY_SLOTS[g["category"]]))
+    return sorted(garments, key=lambda g: SLOT_ORDER.index(_slot(g)))
 
 
 def _data_uri(image_base64: str, mime_type: str) -> str:
@@ -475,7 +495,7 @@ def generate_try_on(
     if len(garments) > MAX_GARMENTS:
         raise VisionFailed(
             f"Try-on fits {MAX_GARMENTS} pieces at most — a top, a bottom, "
-            "shoes and one accessory."
+            "shoes and three accessories."
         )
 
     # Everything below refuses before the network is touched, so an impossible

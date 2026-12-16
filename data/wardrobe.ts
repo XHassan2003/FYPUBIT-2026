@@ -61,14 +61,15 @@ export function canTryOn(item: WardrobeItem): boolean {
 }
 
 /** Which part of the body a garment occupies. */
-export type BodySlot = "upper" | "lower" | "whole" | "feet" | "extra";
+export type BodySlot = "upper" | "lower" | "whole" | "feet" | "head" | "face" | "extra";
 
 /**
  * The rule for what can be worn together, mirroring `BODY_SLOTS` in
  * service/tryon.py.
  *
- * `tops` and `outerwear` share a slot: one upper-body piece at a time. So do
- * all accessories, which means a cap or glasses, not both.
+ * `tops` and `outerwear` share a slot: one upper-body piece at a time.
+ * Accessories are told apart by name (see `bodySlot`), so a cap, glasses and
+ * one other accessory can be worn together.
  */
 export const BODY_SLOTS: Record<TryOnCategory, BodySlot> = {
   tops: "upper",
@@ -79,8 +80,17 @@ export const BODY_SLOTS: Record<TryOnCategory, BodySlot> = {
   accessories: "extra",
 };
 
+// There is no field for where an accessory is worn, so its name says. The same
+// two patterns are in service/tryon.py.
+const HEADWEAR = /\b(cap|hat|beanie|beret|fedora|turban|topi|snapback)s?\b/i;
+const EYEWEAR = /\b(sunglass(es)?|eyeglass(es)?|glasses|spectacles|shades|goggles|aviators?|wayfarers?)\b/i;
+
 /** Undefined for a category try-on has no place for. */
 export function bodySlot(item: WardrobeItem): BodySlot | undefined {
+  if (item.category === "accessories") {
+    if (HEADWEAR.test(item.name)) return "head";
+    if (EYEWEAR.test(item.name)) return "face";
+  }
   return BODY_SLOTS[item.category as TryOnCategory];
 }
 

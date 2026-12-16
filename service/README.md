@@ -204,8 +204,9 @@ not already answered.
 { "image": "<base64>", "mimeType": "image/jpeg" }
 ```
 
-`garments` is up to **four** pieces (`MAX_GARMENTS`): a top, a bottom, shoes and
-one accessory, with a one-piece able to take the place of top and bottom.
+`garments` is up to **six** pieces (`MAX_GARMENTS`): a top, a bottom, shoes and
+accessories for the head, the face and one other place, with a one-piece able to
+take the place of top and bottom.
 `category` is **required**: it says what each picture is and what it replaces. A
 category with no place on the body is refused by name, before anything is spent.
 
@@ -611,7 +612,7 @@ stable. See `db.py`, `db_models.py`.
 pytest
 ```
 
-From this folder, with the dev dependencies installed. 198 tests in under half a
+From this folder, with the dev dependencies installed. 201 tests in under half a
 minute — there is no reason not to run them before pushing.
 `tests/test_wardrobe.py` runs against an in-memory SQLite database, not
 Supabase, so the suite needs no `DATABASE_URL` and spends nothing.
@@ -738,8 +739,9 @@ Swapping the model has stayed a change to `tryon.py`, as this section predicts:
 the request the app sends is the same for both engines. Shoes and accessories
 needed one change on the app side, so that the picker offers them.
 
-**The remaining limit is one accessory at a time.** A cap and glasses together
-would need separate categories for each.
+**Accessories are told apart by name.** There is no field for where one is worn,
+so "Cap" or "Hat" means the head, "Glasses" or "Shades" the face, and anything
+else one shared place. A cap named something unusual lands in that last one.
 
 **Tuning, if you want it.** The weights, the shortlist size and the tolerance
 are constants at the top of `rules.py`, chosen by reasoning and then checked
