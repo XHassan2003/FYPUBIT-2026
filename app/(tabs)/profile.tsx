@@ -18,9 +18,7 @@ import { useWardrobe } from "@/store/useWardrobe";
 
 const COVER = require("@/assets/images/editorial/profile-cover.jpg");
 
-const PREFERENCES: { key: "notifications" | "useMetric" | "includeAccessories"; label: string; hint: string }[] = [
-  { key: "notifications", label: "Daily styling nudge", hint: "A look suggestion each morning" },
-  { key: "useMetric", label: "Metric measurements", hint: "Centimetres instead of inches" },
+const PREFERENCES: { key: "includeAccessories"; label: string; hint: string }[] = [
   {
     key: "includeAccessories",
     label: "Include accessories",

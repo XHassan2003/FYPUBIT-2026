@@ -85,6 +85,8 @@ export interface Profile {
   styleTags: string[];
   measurements: Measurements;
   preferences: {
+    // Nothing reads `notifications` or `useMetric`, and they have no switch.
+    // Kept because saved profiles carry them and the service's sync expects them.
     notifications: boolean;
     useMetric: boolean;
     includeAccessories: boolean;
