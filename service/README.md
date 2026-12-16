@@ -612,7 +612,7 @@ stable. See `db.py`, `db_models.py`.
 pytest
 ```
 
-From this folder, with the dev dependencies installed. 201 tests in under half a
+From this folder, with the dev dependencies installed. 205 tests in under half a
 minute — there is no reason not to run them before pushing.
 `tests/test_wardrobe.py` runs against an in-memory SQLite database, not
 Supabase, so the suite needs no `DATABASE_URL` and spends nothing.

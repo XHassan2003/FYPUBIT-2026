@@ -242,6 +242,7 @@ components/SectionHeader.tsx    eyebrow + hairline rule + optional action
 components/EmptyState.tsx       image, headline, message, action
 components/Toggle.tsx           square switch for preferences
 components/LookCanvas.tsx       the Looks collage and its colour-harmony score
+components/PhotoViewer.tsx      a try-on result or photo, whole and full screen
 
 assets/images/onboarding/ four generated photographs: three slides and Welcome
 assets/images/editorial/  seven photographs used by Home, Style, Wardrobe, Looks,
@@ -408,6 +409,9 @@ but cannot fit shoes. See
 [service/README.md](service/README.md#how-the-try-on-works).
 
 The result screen offers **two different saves**, and the difference matters:
+The result fills the screen, so it is cropped; tapping it, or the expand button,
+shows the whole picture, with the same Look / You switch.
+
 *Save look* keeps the picture with the look, inside the app, where it shows up
 under **Saved looks** (reached from Looks, or the count on Style); *To photos*
 copies it into the phone's photo library, which is the copy that outlives the
@@ -520,7 +524,7 @@ Done:
   bucket both live on Supabase's infrastructure, not this laptop, so the
   account's wardrobe and photos persist independent of whether this machine
   is even on. (The API layer that reads and writes them is a separate
-  question — see "Left".) Wired and covered by both test suites (201 passing
+  question — see "Left".) Wired and covered by both test suites (205 passing
   in `service/`, 51 in the app), and **verified end to end on a physical
   device in Expo Go**: signed in,
   added a garment with its own photo, and watched both the item and the

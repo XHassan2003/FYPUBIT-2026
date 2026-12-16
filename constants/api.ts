@@ -46,12 +46,13 @@ export const API_TIMEOUT_MS = 4000;
 
 // Photo analysis gets its own, much longer budget. The four seconds above suit
 // a local rules call; this one uploads an image and waits on Gemini, which
-// takes a couple of seconds on its own. Reusing the short timeout would abort
-// most successful analyses.
+// usually takes seconds but far longer when it is busy, when the service tries
+// a second model. Must stay above the service's own limits (ATTEMPTS in
+// service/vision.py).
 //
 // There is also no fallback here to hurry back to — nothing on the device can
 // read a photograph — so the honest choice is to wait, then say it failed.
-export const ANALYSIS_TIMEOUT_MS = 25000;
+export const ANALYSIS_TIMEOUT_MS = 60000;
 
 // Syncing the wardrobe to the account (GET/PUT /wardrobe, see
 // store/wardrobeSync.ts) is still plain JSON, no image bytes — those go

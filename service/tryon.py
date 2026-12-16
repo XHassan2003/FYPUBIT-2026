@@ -93,7 +93,11 @@ ASPECT_RATIOS = ("21:9", "16:9", "3:2", "4:3", "5:4", "1:1", "4:5", "3:4", "2:3"
 # and what the picture replaces.
 ROLES = {
     "tops": "the top they will wear",
-    "bottoms": "the trousers, jeans, shorts or skirt they will wear",
+    # Draped garments are named, or the model tends to tailor them into trousers.
+    "bottoms": (
+        "the lower garment they will wear (trousers, jeans, shorts, skirt, dhoti, "
+        "lungi or shalwar), keeping its own drape, folds and length"
+    ),
     "dresses": "a one-piece outfit they will wear, replacing both their top and their bottoms",
     "outerwear": "the jacket or coat they will wear over their upper body",
     "shoes": "the shoes they will wear, as a pair, replacing whatever is on their feet",

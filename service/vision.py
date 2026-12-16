@@ -20,18 +20,30 @@ being duplicated here, for the same reason the seasonal palettes do.
 """
 
 import json
+import logging
 import os
 from typing import Optional
 
 from typing import NoReturn
 
 from google import genai
+from google.genai import types
 
 from color import nearest_palette_color
 from errors import VisionFailed, VisionRateLimited, VisionUnavailable, status_of
 
 # Fast and cheap, and this is a single image with a small structured answer.
 MODEL = "gemini-3.5-flash-lite"
+# Asked when MODEL is overloaded or silent, which it has been for minutes at a
+# time while this one still answered.
+FALLBACK_MODEL = "gemini-3.6-flash"
+# Seconds each gets. Together they stay under ANALYSIS_TIMEOUT_MS in
+# constants/api.ts, so the app is still listening when the answer comes.
+ATTEMPTS = ((MODEL, 20), (FALLBACK_MODEL, 35))
+# Failures another model might not share. None is a timeout or dropped connection.
+TRY_ANOTHER = (None, 429, 500, 502, 503, 504)
+
+log = logging.getLogger("stylist.vision")
 
 # Gemini bills images in 768px tiles, so there is nothing to gain from a larger
 # photo and a lot of latency to lose. The app resizes before sending; this is
@@ -93,12 +105,32 @@ def _raise_for(err: Exception) -> NoReturn:
     raise VisionFailed(f"Gemini did not answer: {err}") from err
 
 
-def _client() -> genai.Client:
+def _client(timeout_s: int) -> genai.Client:
     if not os.environ.get("GEMINI_API_KEY"):
         raise VisionUnavailable(
             "GEMINI_API_KEY is not set. Add it to service/.env — see service/.env.example."
         )
-    return genai.Client()
+    # No retries: the library's own five attempts outlast the app's patience.
+    return genai.Client(
+        http_options=types.HttpOptions(
+            timeout=timeout_s * 1000,
+            retry_options=types.HttpRetryOptions(attempts=0),
+        )
+    )
+
+
+def _ask(request: dict):
+    """Ask each model in turn, moving on only if the next might fare better."""
+    for model, timeout_s in ATTEMPTS:
+        # Held in a variable: a client that is collected mid-call closes itself.
+        client = _client(timeout_s)
+        try:
+            return client.interactions.create(model=model, **request)
+        except Exception as err:  # noqa: BLE001 — see _raise_for on why not by type
+            last = model == ATTEMPTS[-1][0]
+            if last or status_of(err) not in TRY_ANOTHER:
+                _raise_for(err)
+            log.warning("analyse: %s failed, trying another — %s", model, str(err)[:200])
 
 
 def _schema(categories: list[str], occasions: list[str]) -> dict:
@@ -139,23 +171,19 @@ def analyse_garment(
     model's hex could not be read — the form keeps whatever the user had
     selected rather than being given an invented colour.
     """
-    client = _client()
-
-    try:
-        interaction = client.interactions.create(
-            model=MODEL,
-            input=[
+    interaction = _ask(
+        {
+            "input": [
                 {"type": "text", "text": PROMPT},
                 {"type": "image", "data": image_base64, "mime_type": mime_type},
             ],
-            response_format={
+            "response_format": {
                 "type": "text",
                 "mime_type": "application/json",
                 "schema": _schema(categories, occasions),
             },
-        )
-    except Exception as err:  # noqa: BLE001 — see _raise_for on why not by type
-        _raise_for(err)
+        }
+    )
 
     try:
         reading = json.loads(interaction.output_text)

@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, {
   Easing,
@@ -21,6 +21,7 @@ import { Chip } from "./Chip";
 import { EmptyState } from "./EmptyState";
 import { GarmentThumb } from "./GarmentThumb";
 import { HangerIcon } from "@/components/HangerIcon";
+import { PhotoViewer } from "@/components/PhotoViewer";
 
 /**
  * The try-on's five steps.
@@ -616,11 +617,37 @@ export function ResultStep({
   onRegenerate,
 }: ResultStepProps) {
   const shown = showOriginal ? (photo ?? image) : image;
+  // The picture is cropped to fill this screen; this shows all of it.
+  const [fullscreen, setFullscreen] = useState(false);
+
+  // Only offered when there is an original to compare against.
+  const compare = photo ? (
+    <View style={styles.compare}>
+      {[
+        { label: "Look", value: false },
+        { label: "You", value: true },
+      ].map((option) => (
+        <Pressable
+          key={option.label}
+          onPress={() => onToggleOriginal(option.value)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: showOriginal === option.value }}
+          style={[styles.compareTab, showOriginal === option.value && styles.compareTabOn]}
+        >
+          <Text style={[styles.compareLabel, showOriginal === option.value && styles.compareLabelOn]}>
+            {option.label}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  ) : null;
 
   return (
     <View style={styles.result}>
       <Animated.View key={showOriginal ? "original" : "result"} entering={FadeIn.duration(500)} style={StyleSheet.absoluteFill}>
-        <Image source={{ uri: shown }} style={styles.resultImage} contentFit="cover" transition={400} />
+        <Pressable onPress={() => setFullscreen(true)} accessibilityLabel="See the whole picture">
+          <Image source={{ uri: shown }} style={styles.resultImage} contentFit="cover" transition={400} />
+        </Pressable>
       </Animated.View>
 
       <LinearGradient colors={[inkAlpha.a70, "transparent"]} style={styles.resultTopScrim} pointerEvents="none" />
@@ -636,28 +663,20 @@ export function ResultStep({
           <Ionicons name="chevron-back" size={20} color={paperAlpha.a85} />
         </Pressable>
 
-        {/* Only offered when there is an original to compare against. */}
-        {photo ? (
-          <View style={styles.compare}>
-            {[
-              { label: "Look", value: false },
-              { label: "You", value: true },
-            ].map((option) => (
-              <Pressable
-                key={option.label}
-                onPress={() => onToggleOriginal(option.value)}
-                style={[styles.compareTab, showOriginal === option.value && styles.compareTabOn]}
-              >
-                <Text
-                  style={[styles.compareLabel, showOriginal === option.value && styles.compareLabelOn]}
-                >
-                  {option.label}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
+        <View style={styles.resultTopRight}>
+          {compare}
+          <Pressable
+            onPress={() => setFullscreen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Full screen"
+            hitSlop={10}
+          >
+            <Ionicons name="expand-outline" size={20} color={paperAlpha.a85} />
+          </Pressable>
+        </View>
       </View>
+
+      <PhotoViewer visible={fullscreen} uri={shown} onClose={() => setFullscreen(false)} controls={compare} />
 
       <Animated.View entering={FadeInDown.duration(600).delay(150)} style={styles.resultFoot}>
         <Text style={[type.h1, styles.resultTitle]}>Your Atelier</Text>
@@ -1043,7 +1062,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.lg,
   },
-  compare: { flexDirection: "row", borderWidth: 1, borderColor: paperAlpha.a50 },
+  resultTopRight: { flexDirection: "row", alignItems: "center", gap: spacing.lg },
+  // Backed, because in full screen it sits straight on the picture.
+  compare: { flexDirection: "row", borderWidth: 1, borderColor: paperAlpha.a50, backgroundColor: inkAlpha.a40 },
   compareTab: { paddingHorizontal: 14, paddingVertical: spacing.sm },
   compareTabOn: { backgroundColor: colors.paper },
   compareLabel: {

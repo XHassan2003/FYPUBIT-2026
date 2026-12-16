@@ -10,11 +10,22 @@ The endpoint tests stub the vision call, so the suite stays offline, free and
 deterministic.
 """
 
+import json
+from types import SimpleNamespace
+
 import pytest
 from fastapi.testclient import TestClient
 
 from main import app
-from vision import VisionFailed, VisionRateLimited, VisionUnavailable, _raise_for, _to_garment
+import vision
+from vision import (
+    VisionFailed,
+    VisionRateLimited,
+    VisionUnavailable,
+    _raise_for,
+    _to_garment,
+    analyse_garment,
+)
 
 client = TestClient(app)
 
@@ -272,3 +283,47 @@ def test_analysing_a_photo_needs_a_signed_in_caller(monkeypatch, signed_out):
 
     assert client.post("/analyse", json={}).status_code == 401
     assert calls == []
+
+
+# --- a second model when the first is busy ----------------------------------
+
+
+def fake_gemini(monkeypatch, *outcomes):
+    """Stand in for the client: each call raises or returns the next outcome."""
+    asked = []
+    queue = list(outcomes)
+
+    def create(model, **request):
+        asked.append(model)
+        outcome = queue.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    client = SimpleNamespace(interactions=SimpleNamespace(create=create))
+    monkeypatch.setattr("vision._client", lambda timeout_s: client)
+    return asked
+
+
+@pytest.mark.parametrize("failure", [NewStyleError(503), TimeoutError("silent")])
+def test_a_busy_model_is_covered_by_the_fallback(monkeypatch, failure):
+    answer = SimpleNamespace(output_text=json.dumps(read()))
+    asked = fake_gemini(monkeypatch, failure, answer)
+
+    assert analyse_garment("ZmFrZQ==", "image/jpeg", CATEGORIES, [], [])["category"] == "outerwear"
+    assert asked == [vision.MODEL, vision.FALLBACK_MODEL]
+
+
+def test_a_refused_request_is_not_repeated(monkeypatch):
+    asked = fake_gemini(monkeypatch, NewStyleError(400))
+
+    with pytest.raises(VisionFailed):
+        analyse_garment("ZmFrZQ==", "image/jpeg", ["tops"], [], [])
+    assert asked == [vision.MODEL]
+
+
+def test_both_models_busy_says_to_wait(monkeypatch):
+    fake_gemini(monkeypatch, NewStyleError(503), NewStyleError(503))
+
+    with pytest.raises(VisionFailed, match="overloaded"):
+        analyse_garment("ZmFrZQ==", "image/jpeg", ["tops"], [], [])
