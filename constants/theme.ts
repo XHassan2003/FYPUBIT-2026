@@ -56,6 +56,8 @@ export const gradients = {
   // Over photography: the first keeps the wordmark readable at the top of an
   // onboarding slide, the second carries the welcome copy and buttons.
   topShade: ["rgba(21, 18, 14, 0.45)", "rgba(21, 18, 14, 0)"] as const,
+  // The backdrop a look is laid out on: a warm light falling from the top.
+  studio: ["#5A4636", "#2B231C", colors.ink] as const,
   welcomeScrim: ["rgba(21, 18, 14, 0)", "rgba(21, 18, 14, 0.75)", colors.ink] as const,
 };
 
@@ -87,6 +89,8 @@ export const shadow = {
   // `boxShadow` rather than `elevation`, for a soft tinted shadow on Android.
   navBar: { boxShadow: "0 10px 28px -10px rgba(21, 18, 14, 0.28)" },
   navButton: { boxShadow: "0 8px 20px -6px rgba(158, 75, 44, 0.55)" },
+  // A print pinned over a dark backdrop, on the Looks screen.
+  pinned: { boxShadow: "0 14px 22px -8px rgba(0, 0, 0, 0.6)" },
   lift: {
     shadowColor: "#15120E",
     shadowOffset: { width: 0, height: 18 },

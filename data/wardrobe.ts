@@ -110,6 +110,31 @@ export function toggleInOutfit(selected: WardrobeItem[], item: WardrobeItem): Wa
   return [...selected.filter((piece) => !clashes(bodySlot(piece))), item];
 }
 
+/**
+ * A look picked at random for "Surprise me": a one-piece or a top and bottom,
+ * then shoes, then an accessory if the wearer wants them.
+ */
+export function shuffleOutfit(
+  items: WardrobeItem[],
+  includeAccessories: boolean,
+  random: () => number = Math.random
+): WardrobeItem[] {
+  const pool = (category: Category) => items.filter((item) => item.category === category);
+  const one = (category: Category) => {
+    const choices = pool(category);
+    return choices[Math.floor(random() * choices.length)];
+  };
+
+  const hasSeparates = pool("tops").length > 0 || pool("bottoms").length > 0;
+  const onePiece = pool("dresses").length > 0 && (!hasSeparates || random() < 0.5);
+
+  return [
+    ...(onePiece ? [one("dresses")] : [one("tops"), one("bottoms")]),
+    one("shoes"),
+    includeAccessories ? one("accessories") : undefined,
+  ].filter((item): item is WardrobeItem => item !== undefined);
+}
+
 // Placeholder colour-pairing rules, not a model. suggestOutfit() leans on this
 // until the real recommender plugs in — see README "Where the real AI plugs in".
 export const colorPairings: Record<string, string[]> = {

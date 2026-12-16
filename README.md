@@ -155,7 +155,7 @@ npm test
 ```
 
 `npm test` is Jest, through the `jest-expo` preset so React Native and Expo
-modules resolve the way they do on a device. Five suites:
+modules resolve the way they do on a device. Seven suites:
 `store/__tests__/useTryOn.test.ts` covers the photo check on step three of the
 try-on flow; `store/__tests__/tryOnSession.test.ts` covers a try-on being
 cleared when the account changes; `store/__tests__/useWardrobe.test.ts` covers
@@ -163,7 +163,9 @@ the migrations that strip the old seed wardrobe's ids and the old made-up
 profile values off an already-installed device; `store/__tests__/wardrobeSync.test.ts` covers the sync layer
 degrading to a fallback rather than throwing when the service or Supabase is
 unreachable; `store/__tests__/wardrobeAccounts.test.ts` covers accounts,
-offline changes and uploads against a fake server. All are logic sitting in front of a paid API call or a
+offline changes and uploads against a fake server; `store/__tests__/shuffleOutfit.test.ts`
+covers a random look never mixing a one-piece with separates; `store/__tests__/harmony.test.ts`
+holds the app's colour score to the service's numbers. Most are logic sitting in front of a paid API call or a
 network round trip, and exactly the kind of thing that breaks quietly. The
 Python service has its own suite; see
 [service/README.md](service/README.md#tests).
@@ -195,7 +197,7 @@ app/(tabs)/_layout.tsx   tab bar — a floating pill with try-on raised from its
 app/(tabs)/index.tsx     Home     — try-on landing: hero, the two steps, piece rail, last look
 app/(tabs)/style.tsx     Style    — hero, occasion chips, look rail, Colour DNA, stats
 app/(tabs)/wardrobe.tsx  Wardrobe — filters, 2-col masonry, add button, long-press delete
-app/(tabs)/builder.tsx   Looks    — three rails, live preview, Surprise me, Save look, Saved looks
+app/(tabs)/builder.tsx   Looks    — occasion, Style me, the look as a collage, a row per category, Saved looks
 app/(tabs)/profile.tsx   Profile  — avatar, Colour DNA, tags, measurements, toggles
 app/add-item.tsx         Add Piece modal  — photo picker, category, colour, occasions
 app/color-quiz.tsx       Colour Quiz modal — four questions, seasonal palette result
@@ -239,6 +241,7 @@ components/Chip.tsx             filter and multi-select chip
 components/SectionHeader.tsx    eyebrow + hairline rule + optional action
 components/EmptyState.tsx       image, headline, message, action
 components/Toggle.tsx           square switch for preferences
+components/LookCanvas.tsx       the Looks collage and its colour-harmony score
 
 assets/images/onboarding/ four generated photographs: three slides and Welcome
 assets/images/editorial/  seven photographs used by Home, Style, Wardrobe, Looks,
@@ -517,7 +520,7 @@ Done:
   account's wardrobe and photos persist independent of whether this machine
   is even on. (The API layer that reads and writes them is a separate
   question — see "Left".) Wired and covered by both test suites (198 passing
-  in `service/`, 41 in the app), and **verified end to end on a physical
+  in `service/`, 51 in the app), and **verified end to end on a physical
   device in Expo Go**: signed in,
   added a garment with its own photo, and watched both the item and the
   uploaded photo show up in Supabase's table editor and Storage browser —

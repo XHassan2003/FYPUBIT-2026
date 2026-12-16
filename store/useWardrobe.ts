@@ -222,7 +222,8 @@ interface WardrobeState {
   toggleFavorite: (id: string) => void;
   saveOutfit: (itemIds: string[], occasion: Occasion, previewImage?: string) => void;
   removeOutfit: (id: string) => void;
-  suggestOutfit: (occasion: Occasion) => Promise<OutfitSuggestion>;
+  /** `exclude` holds back pieces by id, so a second ask can differ from the first. */
+  suggestOutfit: (occasion: Occasion, exclude?: string[]) => Promise<OutfitSuggestion>;
   updateProfile: (patch: Partial<Profile>) => void;
   togglePreference: (key: keyof Profile["preferences"]) => void;
   setColorSeason: (season: SeasonId) => void;
@@ -598,8 +599,9 @@ export const useWardrobe = create<WardrobeState>()(
       // Asks the Python recommender first (see service/), and falls back to the
       // on-device rule if it cannot be reached. The service is the place to put
       // the real model; this call site should not need to change again.
-      suggestOutfit: async (occasion) => {
-        const { items, profile } = get();
+      suggestOutfit: async (occasion, exclude = []) => {
+        const { items: owned, profile } = get();
+        const items = owned.filter((item) => !exclude.includes(item.id));
         const { includeAccessories } = profile.preferences;
         const season = profile.colorSeason ? COLOR_SEASONS[profile.colorSeason] : undefined;
 

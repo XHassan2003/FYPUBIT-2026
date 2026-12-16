@@ -1,39 +1,86 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Image } from "expo-image";
+import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import Animated, { FadeInDown, useReducedMotion } from "react-native-reanimated";
 import { Button } from "@/components/Button";
+import { Chip } from "@/components/Chip";
 import { GarmentThumb } from "@/components/GarmentThumb";
+import { LookCanvas } from "@/components/LookCanvas";
 import { Screen } from "@/components/Screen";
 import { SectionHeader } from "@/components/SectionHeader";
-import { colors, gutter, inkAlpha, paperAlpha, spacing, type } from "@/constants/theme";
-import { canTryOn, Category, WardrobeItem } from "@/data/wardrobe";
+import { colors, gutter, spacing, type } from "@/constants/theme";
+import {
+  canTryOn,
+  Category,
+  Occasion,
+  OCCASIONS,
+  shuffleOutfit,
+  toggleInOutfit,
+  WardrobeItem,
+} from "@/data/wardrobe";
 import { useTryOn } from "@/store/useTryOn";
 import { useWardrobe } from "@/store/useWardrobe";
 import { HangerIcon } from "@/components/HangerIcon";
 
-const STAGE = require("@/assets/images/editorial/builder-stage.jpg");
-
-const RAILS: { category: Category; label: string }[] = [
+// `optional` rows appear only when there is something to put in them.
+const RAILS: { category: Category; label: string; optional?: boolean }[] = [
   { category: "tops", label: "Tops" },
   { category: "bottoms", label: "Bottoms" },
+  { category: "dresses", label: "Dresses", optional: true },
+  { category: "outerwear", label: "Outerwear", optional: true },
   { category: "shoes", label: "Shoes" },
+  { category: "accessories", label: "Accessories", optional: true },
 ];
+
+// How fast the cards shuffle, and how long before the first one settles.
+const TICK_MS = 90;
+const TICKS_BEFORE_SETTLING = 6;
+const TICKS_PER_CARD = 3;
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Haptics are a nicety; a phone that cannot buzz should not care.
+const tap = () => {
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+};
 
 export default function BuilderScreen() {
   const items = useWardrobe((state) => state.items);
   const saveOutfit = useWardrobe((state) => state.saveOutfit);
   const savedCount = useWardrobe((state) => state.outfits.length);
   const wear = useTryOn((state) => state.wear);
+  const includeAccessories = useWardrobe((state) => state.profile.preferences.includeAccessories);
 
-  const [selection, setSelection] = useState<Partial<Record<Category, WardrobeItem>>>({});
+  const suggestOutfit = useWardrobe((state) => state.suggestOutfit);
+  const reducedMotion = useReducedMotion();
+
+  const [selection, setSelection] = useState<WardrobeItem[]>([]);
   const [saved, setSaved] = useState(false);
+  const [occasion, setOccasion] = useState<Occasion>("casual");
+  const [styling, setStyling] = useState(false);
+  const [spinning, setSpinning] = useState<Category[]>([]);
+  const [offline, setOffline] = useState(false);
 
+  // The shuffle runs on a timer, so it has to notice the screen going away.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  // Head to foot, whatever order they were tapped in.
   const chosen = useMemo(
-    () => RAILS.map(({ category }) => selection[category]).filter((item): item is WardrobeItem => Boolean(item)),
+    () => RAILS.flatMap(({ category }) => selection.filter((item) => item.category === category)),
     [selection]
+  );
+  const picked = (category: Category) => selection.find((item) => item.category === category);
+
+  const railsShown = RAILS.filter(
+    ({ category, optional }) => !optional || items.some((item) => item.category === category)
   );
 
   // Anything without a photograph cannot be tried on.
@@ -45,28 +92,88 @@ export default function BuilderScreen() {
     router.push({ pathname: "/try-on", params: { step: "confirm" } });
   };
 
-  const pick = (item: WardrobeItem) =>
-    setSelection((prev) => ({
-      ...prev,
-      [item.category]: prev[item.category]?.id === item.id ? undefined : item,
-    }));
+  // The same rules as try-on for what can be worn together.
+  const pick = (item: WardrobeItem) => {
+    if (styling) return;
+    tap();
+    setSelection((prev) => toggleInOutfit(prev, item));
+  };
 
-  const surprise = () => {
-    const next: Partial<Record<Category, WardrobeItem>> = {};
-    RAILS.forEach(({ category }) => {
-      const pool = items.filter((item) => item.category === category);
-      if (pool.length > 0) next[category] = pool[Math.floor(Math.random() * pool.length)];
+  /** Move one card of the look on to the next piece of its kind. */
+  const swap = (category: Category) => {
+    const pool = items.filter((item) => item.category === category);
+    if (pool.length < 2) return;
+    const current = pool.findIndex((item) => item.id === picked(category)?.id);
+    pick(pool[(current + 1) % pool.length]);
+  };
+
+  /**
+   * Ask the recommender for a look, shuffling the cards until it answers and
+   * then settling them one at a time.
+   */
+  const styleMe = async () => {
+    if (styling || items.length === 0) return;
+    setStyling(true);
+    setOffline(false);
+    tap();
+
+    // Hold back the main piece on show, so asking again gives a new look.
+    const main = picked("dresses") ?? picked("tops");
+    const hasAnother = main && items.some((item) => item.category === main.category && item.id !== main.id);
+
+    let answer: WardrobeItem[] | null = null;
+    suggestOutfit(occasion, hasAnother ? [main.id] : []).then((result) => {
+      // The on-device fallback cannot style a dress, so shuffle instead.
+      const pieces = result.styledOffline ? shuffleOutfit(items, includeAccessories) : result.items;
+      // Keep only what can be worn at once: a coat would take the top's place.
+      answer = pieces.reduce<WardrobeItem[]>((look, piece) => {
+        const next = toggleInOutfit(look, piece);
+        return next.length > look.length ? next : look;
+      }, []);
+      if (mounted.current) setOffline(result.styledOffline);
     });
-    setSelection(next);
+
+    const random = (category: Category) => {
+      const pool = items.filter((item) => item.category === category);
+      return pool[Math.floor(Math.random() * pool.length)];
+    };
+
+    let settled = 0;
+    for (let tick = 1; mounted.current; tick++) {
+      // Read through a cast: TypeScript cannot see the assignment in `then`.
+      const look = answer as WardrobeItem[] | null;
+      if (look && reducedMotion) break;
+      if (look && tick >= TICKS_BEFORE_SETTLING && tick % TICKS_PER_CARD === 0) {
+        settled++;
+        tap();
+      }
+      if (look && settled >= look.length) break;
+
+      if (!reducedMotion) {
+        // Until the answer lands, shuffle a random look; after, its own slots.
+        const reel = look
+          ? look.map((piece, index) => (index < settled ? piece : random(piece.category)))
+          : shuffleOutfit(items, includeAccessories);
+        setSpinning(reel.slice(look ? settled : 0).map((piece) => piece.category));
+        setSelection(reel);
+      }
+      await pause(TICK_MS);
+    }
+    if (!mounted.current) return;
+
+    setSelection((answer as WardrobeItem[] | null) ?? []);
+    setSpinning([]);
+    setStyling(false);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
   };
 
   const save = () => {
     if (chosen.length === 0) return;
     saveOutfit(
       chosen.map((item) => item.id),
-      "casual"
+      occasion
     );
-    setSelection({});
+    setSelection([]);
     setSaved(true);
     setTimeout(() => setSaved(false), 2400);
   };
@@ -77,50 +184,50 @@ export default function BuilderScreen() {
         <Text style={[type.eyebrow, styles.ash]}>Compose</Text>
         <Text style={[type.h1, styles.title]}>Builder</Text>
         <Text style={[type.body, styles.lede]}>
-          Layer a look piece by piece, or let the shuffle make the first move.
+          Pick an occasion and let Atelier style you, or build the look piece by piece.
         </Text>
         <View style={styles.savedLink}>
           <Button label={`Saved looks (${savedCount})`} variant="ghost" onPress={() => router.push("/saved-looks")} />
         </View>
       </View>
 
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.occasions}>
+        {OCCASIONS.map((option) => (
+          <Chip
+            key={option}
+            label={option}
+            selected={option === occasion}
+            disabled={styling}
+            onPress={() => setOccasion(option)}
+          />
+        ))}
+      </ScrollView>
+
       <View style={styles.stageSection}>
-        <View style={styles.stage}>
-          <Image source={STAGE} style={styles.stageImage} contentFit="cover" transition={500} />
-          <View style={styles.stageRow}>
-            {RAILS.map(({ category, label }) => {
-              const item = selection[category];
-              return (
-                <View key={category} style={styles.stageSlot}>
-                  {item ? (
-                    <Animated.View key={item.id} entering={FadeInDown.duration(400)}>
-                      <GarmentThumb item={item} style={styles.stageThumb} silhouetteSize={54} />
-                      <Text style={[type.h5, styles.stageName]} numberOfLines={1}>
-                        {item.name}
-                      </Text>
-                    </Animated.View>
-                  ) : (
-                    <Animated.View entering={FadeIn.duration(300)} style={styles.stageEmpty}>
-                      <Text style={[type.eyebrow, styles.ash, styles.stageEmptyLabel]}>{label}</Text>
-                    </Animated.View>
-                  )}
-                </View>
-              );
-            })}
-          </View>
-        </View>
+        <LookCanvas
+          pieces={chosen}
+          spinning={spinning}
+          onSwap={swap}
+          onRemove={pick}
+        />
+
+        {offline ? (
+          <Text style={[type.small, styles.tryOnNote]}>
+            The stylist could not be reached, so this one is a random pick.
+          </Text>
+        ) : null}
 
         <View style={styles.actions}>
           <View style={styles.action}>
             <Button
-              label="Surprise me"
-              variant="secondary"
-              onPress={surprise}
-              icon={<Ionicons name="shuffle" size={14} color={colors.ink} />}
+              label={styling ? "Styling" : "Style me"}
+              onPress={styleMe}
+              disabled={styling || items.length === 0}
+              icon={<Ionicons name="sparkles-outline" size={14} color={colors.paper} />}
             />
           </View>
           <View style={styles.action}>
-            <Button label="Save look" onPress={save} disabled={chosen.length === 0} />
+            <Button label="Save look" variant="secondary" onPress={save} disabled={styling || chosen.length === 0} />
           </View>
         </View>
 
@@ -130,7 +237,7 @@ export default function BuilderScreen() {
           <Button
             label="Try it on"
             variant="secondary"
-            disabled={wearable.length === 0}
+            disabled={styling || wearable.length === 0}
             onPress={tryOn}
             icon={<HangerIcon size={14} color={colors.ink} />}
           />
@@ -149,7 +256,7 @@ export default function BuilderScreen() {
         ) : null}
       </View>
 
-      {RAILS.map(({ category, label }) => {
+      {railsShown.map(({ category, label }) => {
         const rail = items.filter((item) => item.category === category);
         return (
           <View key={category} style={styles.railSection}>
@@ -163,7 +270,7 @@ export default function BuilderScreen() {
             ) : (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.railRow}>
                 {rail.map((item) => {
-                  const isSelected = selection[category]?.id === item.id;
+                  const isSelected = picked(category)?.id === item.id;
                   return (
                     <Pressable
                       key={item.id}
@@ -204,25 +311,8 @@ const styles = StyleSheet.create({
   lede: { marginTop: 14, maxWidth: 320 },
   savedLink: { marginTop: spacing.lg, paddingBottom: spacing.sm },
 
-  stageSection: { marginTop: spacing.xl + spacing.xs, paddingHorizontal: gutter },
-  stage: { borderWidth: 1, borderColor: inkAlpha.a10, overflow: "hidden" },
-  // Written out rather than spread: RN 0.85 removed StyleSheet.absoluteFillObject,
-  // and absoluteFill is a registered style, not a plain object to spread into.
-  stageImage: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, opacity: 0.7 },
-  stageRow: { flexDirection: "row", gap: spacing.md, padding: spacing.lg, minHeight: 248 },
-  stageSlot: { flex: 1 },
-  stageThumb: { width: "100%", height: 176 },
-  stageName: { marginTop: spacing.sm, fontSize: 12, lineHeight: 16 },
-  stageEmpty: {
-    height: 176,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: inkAlpha.a20,
-    backgroundColor: paperAlpha.a50,
-  },
-  stageEmptyLabel: { transform: [{ rotate: "90deg" }] },
+  occasions: { gap: spacing.sm, paddingHorizontal: gutter, paddingTop: spacing.xl },
+  stageSection: { marginTop: spacing.lg, paddingHorizontal: gutter },
 
   actions: { flexDirection: "row", gap: spacing.md, marginTop: spacing.lg },
   action: { flex: 1 },
