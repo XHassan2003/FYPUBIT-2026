@@ -15,6 +15,24 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 
 @pytest.fixture()
+def signed_in(monkeypatch):
+    """Stand in for a verified Clerk session, for tests of what lies behind it."""
+    from auth import get_current_user_id
+    from main import app
+
+    monkeypatch.setitem(app.dependency_overrides, get_current_user_id, lambda: "user_test")
+
+
+@pytest.fixture()
+def signed_out(monkeypatch):
+    """The real check, even if another test module has overridden it."""
+    from auth import get_current_user_id
+    from main import app
+
+    monkeypatch.delitem(app.dependency_overrides, get_current_user_id, raising=False)
+
+
+@pytest.fixture()
 def keypair():
     """A throwaway RSA keypair standing in for Clerk's.
 

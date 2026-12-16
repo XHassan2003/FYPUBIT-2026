@@ -60,8 +60,9 @@ Missing any one returns **503** from the endpoint(s) it gates, rather than 500
 instead of asking the user to try again. Every other endpoint keeps working;
 none of these seven values are read at import time or at startup, only when a
 request actually needs one (see `db.py`, `auth.py`, `storage.py`), so a
-service missing all five of the wardrobe-sync values still serves
-`/recommend`, `/match`, `/analyse` and `/try-on` exactly as before.
+service missing all five of the wardrobe-sync values still serves `/recommend`
+and `/match`. `/analyse` and `/try-on` also need `CLERK_JWKS_URL` and
+`CLERK_ISSUER`, because they only answer a signed-in caller.
 
 To check them without running a model or spending anything:
 
@@ -153,6 +154,13 @@ common culprit), or you forgot `--host 0.0.0.0`.
 `season` is optional — the user may not have taken the colour quiz, and an
 older build of the app will not send it. When it is absent the season term
 abstains and the outfit is chosen on harmony and occasion alone.
+
+**`/analyse` and `/try-on` require sign-in**: `Authorization: Bearer <Clerk
+session token>`, checked the same way as the wardrobe endpoints (see
+[Wardrobe sync](#wardrobe-sync)). Each call costs money and the service listens
+to the whole network, so a request without a valid token gets **401** before
+anything is spent. This stops anonymous callers, not someone who creates an
+account in your Clerk app.
 
 `POST /analyse` — reads a garment from a photograph:
 
@@ -603,23 +611,23 @@ stable. See `db.py`, `db_models.py`.
 pytest
 ```
 
-From this folder, with the dev dependencies installed. 196 tests in under half a
+From this folder, with the dev dependencies installed. 198 tests in under half a
 minute — there is no reason not to run them before pushing.
 `tests/test_wardrobe.py` runs against an in-memory SQLite database, not
 Supabase, so the suite needs no `DATABASE_URL` and spends nothing.
 
 ### Testing the try-on without spending anything
 
-A refused piece is turned away before `FAL_KEY` is read, so it exercises the
-whole HTTP path — request shape, aliases, guards, status mapping — without a
-generation. With the service running:
+`/try-on` only answers a signed-in caller, so an unsigned request is a quick
+check that the lock is on. With the service running:
 
 ```bash
-curl -s -X POST localhost:8000/try-on -H "Content-Type: application/json" -d "{\"person\":\"ZmFrZQ==\",\"garments\":[{\"image\":\"ZmFrZQ==\",\"category\":\"hats\"}]}"
+curl -s -X POST localhost:8000/try-on -H "Content-Type: application/json" -d "{}"
 ```
 
-That should be a **502** naming `hats`, which is not a wardrobe category. Keep it
-that way: with a real category and a key set, the request goes on to fal.
+That should be a **401**, `Missing bearer token`. The guards behind it (refused
+pieces, the request sent to fal) are covered by `tests/test_tryon.py`, with fal
+stubbed out.
 
 For a real generation, once `FAL_KEY` is in `.env`:
 
@@ -627,8 +635,9 @@ For a real generation, once `FAL_KEY` is in `.env`:
 python tools/try_one.py
 ```
 
-One generation, the sample photograph, a seeded garment, result written to
-`tryon-result.png`. `--dry-run` builds the request and sends nothing.
+One generation, the sample photograph, a stock garment, result written to
+the current folder. It calls the code directly, so the service need not be
+running. `--dry-run` builds the request and sends nothing.
 
 `tests/test_color.py` is the one that matters. CIEDE2000 is long enough to get
 subtly wrong, and a subtly wrong version still returns plausible numbers: it

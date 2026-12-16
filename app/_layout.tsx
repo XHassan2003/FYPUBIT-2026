@@ -17,6 +17,7 @@ import { requirePublishableKey } from "@/constants/auth";
 import { colors } from "@/constants/theme";
 import { useOnboarding } from "@/store/useOnboarding";
 import { useWardrobe } from "@/store/useWardrobe";
+import { setTokenGetter } from "@/store/authToken";
 import { useWardrobeSync } from "@/store/wardrobeSync";
 
 SplashScreen.preventAutoHideAsync();
@@ -32,12 +33,14 @@ export const unstable_settings = {
  * way, so the back gesture cannot cross the boundary.
  */
 function RootNavigator() {
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn, getToken } = useAuth();
 
   // Pulls the account's wardrobe on sign-in and pushes local changes back —
   // see store/wardrobeSync.ts. Called once, here, rather than per-screen:
   // the sync needs to keep running regardless of which tab is on screen.
   useWardrobeSync();
+  // So the stores can prove who is asking for a paid analysis or try-on.
+  useEffect(() => setTokenGetter(() => getToken()), [getToken]);
 
   useEffect(() => {
     if (isLoaded) {

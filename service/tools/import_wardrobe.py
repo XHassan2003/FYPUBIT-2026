@@ -5,8 +5,8 @@ categorised and colour-matched, with no typing.
 
     python tools/import_wardrobe.py ~/Pictures/my-clothes
 
-For each photo it asks `/analyse` what the garment is (the same endpoint Add
-Piece uses), downscales the image into `assets/images/wardrobe/`, and writes
+For each photo it asks the analyser what the garment is (the same code Add
+Piece reaches through `/analyse`), downscales the image into `assets/images/wardrobe/`, and writes
 `data/myWardrobe.ts`. The app picks that up alongside the seed wardrobe on the
 next reload.
 
@@ -24,8 +24,8 @@ How to shoot them, in order of how much it matters:
   3. Front on, not at an angle, and not crumpled.
   4. Even light. Daylight indoors, away from direct sun, beats a flash.
 
-Needs the service running (`npm run service`) and GEMINI_API_KEY set — the
-naming and categorising is `/analyse` doing the work.
+Needs GEMINI_API_KEY in service/.env — the naming and categorising is the
+analyser doing the work. The service itself does not need to be running.
 
     python tools/import_wardrobe.py <folder> --dry-run     # analyse, write nothing
     python tools/import_wardrobe.py <folder> --category dresses
@@ -37,11 +37,15 @@ import json
 import re
 import shutil
 import sys
-import urllib.error
-import urllib.request
 from pathlib import Path
 
-BASE = "http://127.0.0.1:8000"
+from dotenv import load_dotenv
+
+SERVICE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SERVICE))
+
+from errors import VisionFailed, VisionRateLimited, VisionUnavailable  # noqa: E402
+from vision import analyse_garment  # noqa: E402
 PHOTO_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".heic"}
 
 # Garment references do not need to be large -- the model reads colour, cut and
@@ -114,19 +118,12 @@ def downscale(source: Path, destination: Path) -> None:
         image.save(destination, "JPEG", quality=JPEG_QUALITY, optimize=True)
 
 
-def analyse(path: Path, vocabulary: dict, base: str) -> dict:
-    body = {
-        "image": base64.b64encode(path.read_bytes()).decode("ascii"),
-        "mimeType": "image/jpeg",
+def analyse(path: Path, vocabulary: dict) -> dict:
+    return analyse_garment(
+        image_base64=base64.b64encode(path.read_bytes()).decode("ascii"),
+        mime_type="image/jpeg",
         **vocabulary,
-    }
-    request = urllib.request.Request(
-        base + "/analyse",
-        data=json.dumps(body).encode(),
-        headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(request, timeout=120) as response:
-        return json.loads(response.read())
 
 
 def slug(text: str) -> str:
@@ -174,7 +171,6 @@ def render(items: list[dict]) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("folder", type=Path, help="folder of garment photographs")
-    parser.add_argument("--base", default=BASE)
     parser.add_argument("--category", help="force a category instead of asking /analyse")
     parser.add_argument("--dry-run", action="store_true", help="analyse, write nothing")
     args = parser.parse_args()
@@ -191,6 +187,7 @@ def main() -> int:
         print(f"X  no photographs in {args.folder}")
         return 1
 
+    load_dotenv(SERVICE / ".env")
     vocabulary = read_vocabulary()
     if args.category and args.category not in vocabulary["categories"]:
         print(f"X  unknown category {args.category!r}; expected one of {vocabulary['categories']}")
@@ -235,17 +232,13 @@ def main() -> int:
     for index, photo in enumerate(photos, start=1):
         print(f"  [{index}/{len(photos)}] {photo.name}", end=" ... ", flush=True)
         try:
-            reading = analyse(photo, vocabulary, args.base)
-        except urllib.error.HTTPError as err:
-            detail = json.loads(err.read() or b"{}").get("detail", "")
-            print(f"X {err.code} {detail}")
-            if err.code == 503:
-                print("\n   /analyse needs GEMINI_API_KEY in service/.env.")
-                return 1
-            continue
-        except urllib.error.URLError as err:
-            print(f"X cannot reach {args.base} — is `npm run service` running? ({err.reason})")
+            reading = analyse(photo, vocabulary)
+        except VisionUnavailable as err:
+            print(f"X {err}")
             return 1
+        except (VisionRateLimited, VisionFailed) as err:
+            print(f"X {err}")
+            continue
 
         name = reading.get("name") or photo.stem.replace("-", " ").title()
         category = args.category or reading.get("category")

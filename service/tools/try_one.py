@@ -5,17 +5,15 @@ run it. One generation per invocation -- cents, not pounds, but not free, which
 is why it is a tool you run deliberately rather than part of the suite. See
 tests/test_tryon.py, where every path is stubbed for exactly that reason.
 
-It sends the same photograph the app's "Use sample" button uses and a garment
-from the seeded wardrobe, through the real endpoint, so what it exercises is
-the request the app actually makes rather than an approximation of it.
+It sends the same photograph the app's "Use sample" button uses and a stock
+garment to the same function `/try-on` calls. Not through the endpoint itself,
+which only answers a signed-in app.
 
     python tools/try_one.py                       # sample person + Oxford Shirt
     python tools/try_one.py --garment bottom-1    # a different seeded piece
     python tools/try_one.py --person me.jpg --garment-file coat.jpg --category outerwear
 
-Needs the service running, from the project root:
-
-    npm run service
+The service does not need to be running; FAL_KEY is read from service/.env.
 """
 
 import argparse
@@ -23,11 +21,16 @@ import base64
 import json
 import sys
 import time
-import urllib.error
 import urllib.request
 from pathlib import Path
 
-BASE = "http://127.0.0.1:8000"
+from dotenv import load_dotenv
+
+SERVICE = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(SERVICE))
+
+from errors import VisionFailed, VisionRateLimited, VisionUnavailable  # noqa: E402
+from tryon import generate_try_on  # noqa: E402
 
 # Walk up to the app root, so this works whatever the working directory is.
 # The same photograph the app's "Use sample" button uses -- see
@@ -72,7 +75,6 @@ def main() -> int:
     parser.add_argument("--garment-file", type=Path, help="your own garment photo")
     parser.add_argument("--category", help="tops, bottoms or outerwear")
     parser.add_argument("--person", type=Path, default=SAMPLE_PERSON)
-    parser.add_argument("--base", default=BASE)
     parser.add_argument("--dry-run", action="store_true", help="build the request, send nothing")
     args = parser.parse_args()
 
@@ -116,30 +118,21 @@ def main() -> int:
 
     print("\n  This spends one generation. Sending...\n")
 
-    request = urllib.request.Request(
-        args.base + "/try-on",
-        data=json.dumps(body).encode(),
-        headers={"Content-Type": "application/json"},
-    )
-
+    load_dotenv(SERVICE / ".env")
     started = time.time()
     try:
-        with urllib.request.urlopen(request, timeout=180) as response:
-            payload = json.loads(response.read())
-    except urllib.error.HTTPError as err:
-        detail = json.loads(err.read() or b"{}").get("detail", "")
-        print(f"X  {err.code}  {detail}")
-        # Only offer the key advice when the key is actually what is wrong. A
-        # 503 also covers a fal account with no balance left, and telling
-        # someone to re-copy a valid key wastes their afternoon.
-        if err.code == 503 and "FAL_KEY" in detail:
-            print("\n   Add FAL_KEY to service/.env, then restart the service.")
-        elif err.code == 503 and "balance" in detail.lower():
+        payload = generate_try_on(body["person"], body["personMimeType"], body["garments"])
+    except (VisionUnavailable, VisionRateLimited, VisionFailed) as err:
+        detail = str(err)
+        print(f"X  {detail}")
+        # Only offer the key advice when the key is actually what is wrong. fal
+        # also refuses an account with no balance left, and telling someone to
+        # re-copy a valid key wastes their afternoon.
+        if "FAL_KEY" in detail:
+            print("\n   Add FAL_KEY to service/.env.")
+        elif "balance" in detail.lower():
             print("\n   The key is fine — the account is out of credit.")
             print("   Top up at https://fal.ai/dashboard/billing and run this again.")
-        return 1
-    except urllib.error.URLError as err:
-        print(f"X  could not reach {args.base} -- is the service running? ({err.reason})")
         return 1
 
     elapsed = time.time() - started
@@ -150,8 +143,7 @@ def main() -> int:
     print(f"OK  {elapsed:.1f}s   {mime_type}   {out.stat().st_size // 1024} KB")
     print(f"    {out}")
     print("\n    Check the face and background against the person photo, and the")
-    print("    garment against its own: collar, buttons, print and text are what")
-    print("    FASHN v1.6 is meant to preserve where the previous model lost them.")
+    print("    garment against its own: collar, buttons, print and text.")
     return 0
 
 

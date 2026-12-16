@@ -1,5 +1,8 @@
-"""Verifies who is calling — every wardrobe endpoint depends on this and
-nothing else for the user id it writes against.
+"""Verifies who is calling.
+
+Every wardrobe endpoint depends on this and nothing else for the user id it
+writes against. `/analyse` and `/try-on` depend on it too, because each call
+costs money and the service listens to the whole network.
 
 Clerk session tokens are RS256-signed, so verifying one only needs the
 public JWKS document, never Clerk's secret key. `CLERK_JWKS_URL` and
@@ -28,7 +31,7 @@ def _client() -> PyJWKClient:
         if not url:
             raise HTTPException(
                 status_code=503,
-                detail="Wardrobe sync is not set up — the service needs CLERK_JWKS_URL. See .env.example.",
+                detail="Sign-in checking is not set up — the service needs CLERK_JWKS_URL. See .env.example.",
             )
         _jwks_client = PyJWKClient(url)
     return _jwks_client
@@ -50,7 +53,7 @@ def get_current_user_id(request: Request) -> str:
     if not issuer:
         raise HTTPException(
             status_code=503,
-            detail="Wardrobe sync is not set up — the service needs CLERK_ISSUER. See .env.example.",
+            detail="Sign-in checking is not set up — the service needs CLERK_ISSUER. See .env.example.",
         )
 
     try:
@@ -78,7 +81,7 @@ def get_current_user_id(request: Request) -> str:
         # running this service is not a hostile audience, so it gets the real
         # reason: a wrong CLERK_ISSUER and an actually-expired session both
         # collapse to the same response otherwise, and they need opposite fixes.
-        logger.warning("Rejected a wardrobe request's token: %s: %s", type(err).__name__, err)
+        logger.warning("Rejected a request's token: %s: %s", type(err).__name__, err)
         raise HTTPException(status_code=401, detail="Invalid or expired session") from err
 
     user_id = claims.get("sub")

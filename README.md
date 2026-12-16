@@ -77,6 +77,7 @@ app/(auth)/welcome.tsx      first screen when signed out: Create account or Sign
 app/(auth)/onboarding.tsx   the introduction, replayed from Welcome
 app/(auth)/sign-in.tsx      email or username, + password, + Continue with Google
 app/(auth)/sign-up.tsx      email, username, password, then the emailed code
+app/(auth)/reset-password.tsx  forgot password: emailed code, then a new one
 app/sso-callback.tsx        where the Google redirect lands
 components/AuthLayout.tsx   the shell, field and submit button both screens are built from
 components/GoogleButton.tsx the Google mark and the SSO call
@@ -470,8 +471,9 @@ needs Clerk's secret key.
 `SUPABASE_SERVICE_ROLE_KEY` all go in `service/.env` — see the comments in
 `service/.env.example` for exactly where each one comes from in the Supabase
 and Clerk dashboards. Missing any of them returns 503 from `/wardrobe` and
-`/wardrobe/images` alone; `/recommend`, `/match`, `/analyse` and `/try-on`
-have nothing to do with the database and keep working either way.
+`/wardrobe/images` alone; `/recommend` and `/match` keep working either way.
+`/analyse` and `/try-on` cost money per call, so they also require a signed-in
+caller: they need `CLERK_JWKS_URL` and `CLERK_ISSUER`, but not the database.
 
 ## Status
 
@@ -514,7 +516,7 @@ Done:
   bucket both live on Supabase's infrastructure, not this laptop, so the
   account's wardrobe and photos persist independent of whether this machine
   is even on. (The API layer that reads and writes them is a separate
-  question — see "Left".) Wired and covered by both test suites (196 passing
+  question — see "Left".) Wired and covered by both test suites (198 passing
   in `service/`, 41 in the app), and **verified end to end on a physical
   device in Expo Go**: signed in,
   added a garment with its own photo, and watched both the item and the

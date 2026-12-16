@@ -138,7 +138,7 @@ def match(request: MatchRequest) -> MatchResponse:
     )
 
 
-@app.post("/analyse", response_model=AnalyseResponse)
+@app.post("/analyse", response_model=AnalyseResponse, dependencies=[Depends(get_current_user_id)])
 def analyse(request: AnalyseRequest) -> AnalyseResponse:
     """Read a garment from a photo so Add Piece can fill itself in.
 
@@ -178,7 +178,7 @@ def analyse(request: AnalyseRequest) -> AnalyseResponse:
     )
 
 
-@app.post("/try-on", response_model=TryOnResponse)
+@app.post("/try-on", response_model=TryOnResponse, dependencies=[Depends(get_current_user_id)])
 def try_on(request: TryOnRequest) -> TryOnResponse:
     """Dress the wearer's photograph in the chosen outfit.
 
@@ -207,11 +207,11 @@ def try_on(request: TryOnRequest) -> TryOnResponse:
 
 
 # ---------------------------------------------------------------------------
-# The account's wardrobe. Everything above this line is stateless — these
-# three are the only endpoints that touch a database, and the only ones that
-# require a signed-in caller (see auth.py). See store/wardrobeSync.ts for how
-# the app decides when to call which, and why offline-first means a failure
-# here never surfaces as an error the user sees.
+# The account's wardrobe. These three are the only endpoints that touch a
+# database. Like /analyse and /try-on above they require a signed-in caller (see
+# auth.py). See store/wardrobeSync.ts for how the app decides when to call which,
+# and why offline-first means a failure here never surfaces as an error the user
+# sees.
 # ---------------------------------------------------------------------------
 
 

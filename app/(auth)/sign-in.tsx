@@ -1,5 +1,5 @@
 import { useSignIn } from "@clerk/expo";
-import { Link } from "expo-router";
+import { Link, router } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { AuthDivider, AuthInput, AuthLayout, AuthNotice, AuthSubmit } from "@/components/AuthLayout";
@@ -15,8 +15,6 @@ export default function SignInScreen() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
-  // Presentation only — the recovery flow is not built yet.
-  const [notice, setNotice] = useState<string | null>(null);
 
   const busy = fetchStatus === "fetching";
   const canSubmit = identifier.trim().length > 0 && password.length > 0 && !busy;
@@ -24,7 +22,6 @@ export default function SignInScreen() {
   const submit = async () => {
     if (!canSubmit) return;
     setFormError(null);
-    setNotice(null);
 
     const { error } = await signIn.password({ identifier: identifier.trim(), password });
     if (error) {
@@ -93,7 +90,7 @@ export default function SignInScreen() {
 
       <View style={styles.forgotRow}>
         <Pressable
-          onPress={() => setNotice("Password recovery is not part of this prototype yet.")}
+          onPress={() => router.push("/(auth)/reset-password")}
           accessibilityRole="button"
           hitSlop={8}
         >
@@ -103,7 +100,7 @@ export default function SignInScreen() {
         </Pressable>
       </View>
 
-      {formError ? <AuthNotice message={formError} tone="error" /> : notice ? <AuthNotice message={notice} /> : null}
+      {formError ? <AuthNotice message={formError} tone="error" /> : null}
 
       <View style={styles.submit}>
         <AuthSubmit label="Sign in" busyLabel="Signing in" onPress={submit} busy={busy} disabled={!canSubmit} />
@@ -113,13 +110,7 @@ export default function SignInScreen() {
         <AuthDivider />
       </View>
 
-      <GoogleButton
-        onError={(message) => {
-          setFormError(message);
-          setNotice(null);
-        }}
-        disabled={busy}
-      />
+      <GoogleButton onError={setFormError} disabled={busy} />
     </AuthLayout>
   );
 }

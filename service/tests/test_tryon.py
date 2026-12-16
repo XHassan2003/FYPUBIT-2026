@@ -37,6 +37,9 @@ from tryon import (
 
 client = TestClient(app)
 
+# Tests of the endpoint are of what happens once signed in.
+pytestmark = pytest.mark.usefixtures("signed_in")
+
 # "fake" â€” a real base64 string, because _data_uri validates before spending.
 FAKE = "ZmFrZQ=="
 
@@ -590,6 +593,15 @@ def test_fashn_refuses_shoes_before_spending(monkeypatch, fashn):
 
 
 # --- the endpoint ----------------------------------------------------------
+
+
+def test_a_caller_who_is_not_signed_in_spends_nothing(monkeypatch, signed_out):
+    calls = capture(monkeypatch)
+
+    response = client.post("/try-on", json={"person": FAKE, "garments": [garment()]})
+
+    assert response.status_code == 401
+    assert calls == []
 
 
 def post_try_on(**overrides):

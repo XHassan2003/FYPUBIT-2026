@@ -5,6 +5,7 @@ import { ANALYSIS_TIMEOUT_MS, API_BASE_URL, API_TIMEOUT_MS, TRY_ON_TIMEOUT_MS } 
 import { CATEGORIES, Category, OCCASIONS, Occasion, WardrobeItem, colorPairings } from "@/data/wardrobe";
 import { COLOR_SEASONS, ColorSeason, SeasonId } from "@/data/colorSeasons";
 import { SWATCHES } from "@/data/swatches";
+import { authHeaders } from "./authToken";
 import { same } from "./wardrobeMerge";
 
 /**
@@ -381,6 +382,8 @@ async function fetchMatch(item: WardrobeItem, season: ColorSeason): Promise<Matc
  * and swatches — so the answer comes back in terms the form can use directly,
  * and the service holds no second copy of any of it.
  */
+const SESSION_REFUSED = "Your sign-in was not accepted. Sign out, sign in again and retry.";
+
 async function fetchAnalysis(imageBase64: string, mimeType: string): Promise<GarmentAnalysis> {
   if (!API_BASE_URL) throw new Error("No analyser address configured");
 
@@ -390,7 +393,7 @@ async function fetchAnalysis(imageBase64: string, mimeType: string): Promise<Gar
   try {
     const response = await fetch(`${API_BASE_URL}/analyse`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
       body: JSON.stringify({
         image: imageBase64,
         mimeType,
@@ -402,12 +405,15 @@ async function fetchAnalysis(imageBase64: string, mimeType: string): Promise<Gar
     });
 
     if (!response.ok) {
-      // Three failures worth telling apart, because each asks the user to do
-      // something different: fix the setup, wait, or give up and type it in.
+      // Failures worth telling apart, because each asks the user to do
+      // something different: sign in again, fix the setup, wait, or give up and
+      // type it in.
       const detail = await response.text().catch(() => "");
+      if (response.status === 401) throw new Error(SESSION_REFUSED);
+
       throw new Error(
         response.status === 503
-          ? "The analyser is not set up yet — the service needs a Gemini API key."
+          ? "The analyser is not set up yet — check the keys in service/.env."
           : response.status === 429
             ? "The analyser is busy right now. Wait a moment and try the photo again."
             : `Analyser responded ${response.status}${detail ? `: ${detail.slice(0, 120)}` : ""}`
@@ -464,7 +470,7 @@ async function fetchTryOn(
   try {
     const response = await fetch(`${API_BASE_URL}/try-on`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(await authHeaders()) },
       body: JSON.stringify({ person: personBase64, personMimeType, garments }),
       signal: controller.signal,
     });
@@ -472,6 +478,8 @@ async function fetchTryOn(
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
       const parsed = detail.match(/"detail"\s*:\s*"([^"]+)"/)?.[1];
+
+      if (response.status === 401) throw new Error(SESSION_REFUSED);
 
       if (response.status === 429) {
         throw new Error("The studio is busy right now. Wait a moment and try again.");

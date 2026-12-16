@@ -18,6 +18,9 @@ from vision import VisionFailed, VisionRateLimited, VisionUnavailable, _raise_fo
 
 client = TestClient(app)
 
+# Tests of the endpoint are of what happens once signed in.
+pytestmark = pytest.mark.usefixtures("signed_in")
+
 CATEGORIES = ["tops", "bottoms", "outerwear", "shoes", "accessories"]
 OCCASIONS = ["work", "casual", "date night", "workout", "formal"]
 SWATCHES = [
@@ -261,3 +264,11 @@ def test_the_request_requires_an_image():
 
 def test_the_other_endpoints_still_work():
     assert client.get("/health").status_code == 200
+
+
+def test_analysing_a_photo_needs_a_signed_in_caller(monkeypatch, signed_out):
+    calls = []
+    monkeypatch.setattr("main.analyse_garment", lambda **kwargs: calls.append(kwargs))
+
+    assert client.post("/analyse", json={}).status_code == 401
+    assert calls == []
