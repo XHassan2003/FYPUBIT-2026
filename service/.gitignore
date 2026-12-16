@@ -12,3 +12,4 @@ venv/
 
 # Output of tools/try_one.py.
 tryon-result.*
+tryon-outfit.*
