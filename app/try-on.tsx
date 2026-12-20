@@ -4,8 +4,10 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   ConfirmStep,
+  ConfirmStepFooter,
   GeneratingStep,
   ItemStep,
+  ItemStepFooter,
   PhotoStep,
   ResultStep,
   Step,
@@ -247,7 +249,6 @@ export default function TryOnScreen() {
               onFilter={setFilter}
               selected={selected}
               onSelect={(piece) => toggleItem(piece, selected)}
-              onContinue={() => setStep("confirm")}
               onAddPiece={() => router.push("/add-item")}
             />
           ) : null}
@@ -257,13 +258,17 @@ export default function TryOnScreen() {
               photo={photo}
               items={selected}
               concern={photoConcern}
-              onGenerate={run}
-              onChangePiece={() => setStep("item")}
               onChangePhoto={onChangePhoto}
             />
           ) : null}
         </ScrollView>
       )}
+
+      {/* Outside the scroll view, so the main button is always within reach. */}
+      {step === "confirm" && photo && selected.length > 0 ? (
+        <ConfirmStepFooter items={selected} onGenerate={run} onChangePiece={() => setStep("item")} />
+      ) : null}
+      {step === "item" ? <ItemStepFooter selected={selected} onContinue={() => setStep("confirm")} /> : null}
 
       {toast ? <Toast message={toast} /> : null}
     </SafeAreaView>

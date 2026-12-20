@@ -1,5 +1,5 @@
 import { Tabs } from "expo-router";
-import { Shirt, Sun, User } from "lucide-react-native";
+import { House, Shirt, User } from "lucide-react-native";
 import { ComponentType, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, {
@@ -30,10 +30,13 @@ type TabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs>["tab
 type TabIcon = ComponentType<{ size: number; color: string; strokeWidth?: number }>;
 type Tab = { name: string; label: string; Icon: TabIcon };
 
-/** Two either side of try-on (`index`), which is the raised button. */
+/**
+ * Two either side of try-on (`tryon`), which is the raised button. `index` is
+ * what "/" opens, so it is the first thing seen after signing in.
+ */
 const TABS: Tab[] = [
+  { name: "index", label: "Home", Icon: House },
   { name: "wardrobe", label: "Wardrobe", Icon: Shirt },
-  { name: "style", label: "Style", Icon: Sun },
   { name: "builder", label: "Looks", Icon: SunglassesIcon },
   { name: "profile", label: "Profile", Icon: User },
 ];
@@ -81,7 +84,7 @@ function AtelierTabBar({ state, emitter, navigateToTab }: TabBarProps) {
   const [barWidth, setBarWidth] = useState(0);
 
   const activeName = state.routes[state.index]?.name;
-  const onTryOn = activeName === "index";
+  const onTryOn = activeName === "tryon";
 
   // Four equal slots around the gap; `2` is the pill's two border widths.
   const slot = Math.max(barWidth - BAR_PADDING * 2 - CENTRE - 2, 0) / TABS.length;
@@ -122,7 +125,7 @@ function AtelierTabBar({ state, emitter, navigateToTab }: TabBarProps) {
 
       <View style={styles.tryOnSlot} pointerEvents="box-none">
         <Pressable
-          onPress={() => go("index")}
+          onPress={() => go("tryon")}
           onPressIn={() => (press.value = withTiming(0.92, REVEAL))}
           onPressOut={() => (press.value = withTiming(1, REVEAL))}
           accessibilityRole="button"
@@ -152,7 +155,7 @@ export default function TabsLayout() {
     <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <AtelierTabBar {...props} />}>
       <Tabs.Screen name="index" />
       <Tabs.Screen name="wardrobe" />
-      <Tabs.Screen name="style" />
+      <Tabs.Screen name="tryon" />
       <Tabs.Screen name="builder" />
       <Tabs.Screen name="profile" />
     </Tabs>

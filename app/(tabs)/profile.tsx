@@ -4,14 +4,15 @@ import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
+import { GarmentThumb } from "@/components/GarmentThumb";
 import { Screen } from "@/components/Screen";
 import { SectionHeader } from "@/components/SectionHeader";
 import { Toggle } from "@/components/Toggle";
-import { colors, gradients, gutter, inkAlpha, shadow, spacing, type } from "@/constants/theme";
+import { colors, fonts, gradients, gutter, inkAlpha, paperAlpha, spacing, type } from "@/constants/theme";
 import { COLOR_SEASONS } from "@/data/colorSeasons";
 import { useDisplayName } from "@/hooks/useDisplayName";
 import { useWardrobe } from "@/store/useWardrobe";
@@ -39,8 +40,13 @@ const STYLE_TAGS = [
   "Bold colour",
 ];
 
+// The swatches down the side of the "not analysed yet" card.
+const TEASER_COLOURS = [colors.gold, colors.sage, colors.plum, colors.forest, colors.sand];
+
 export default function ProfileScreen() {
   const profile = useWardrobe((state) => state.profile);
+  const items = useWardrobe((state) => state.items);
+  const outfits = useWardrobe((state) => state.outfits);
   const togglePreference = useWardrobe((state) => state.togglePreference);
   const setAvatarUri = useWardrobe((state) => state.setAvatarUri);
   const updateProfile = useWardrobe((state) => state.updateProfile);
@@ -50,14 +56,14 @@ export default function ProfileScreen() {
   const email = user?.primaryEmailAddress?.emailAddress;
   const displayName = useDisplayName();
 
-  // `imageUrl` is always populated — Clerk generates an initials avatar when
-  // there is no real photo — so `hasImage` is what separates a Google picture
-  // from a placeholder we would rather draw ourselves, in our own palette.
-  const accountPhoto = user?.hasImage ? user.imageUrl : undefined;
-  // A photo picked here is an explicit choice, so it outranks the account's.
-  const avatarUri = profile.avatarUri ?? accountPhoto;
-
   const season = profile.colorSeason ? COLOR_SEASONS[profile.colorSeason] : undefined;
+  const loved = items.filter((item) => item.favorite);
+  const issue = new Date().toLocaleDateString(undefined, { month: "long", year: "numeric" });
+
+  // Only a portrait the user chose themselves fills the cover. The account's own
+  // picture (a Google avatar, say) is a few hundred pixels across, which is
+  // fine in a small circle and soft across a full-width cover.
+  const portrait = profile.avatarUri;
 
   // Confirmed because the wardrobe lives on this device: signing out does not
   // delete it, but the next person to sign in will not see it either.
@@ -68,7 +74,7 @@ export default function ProfileScreen() {
     ]);
   };
 
-  const pickAvatar = async () => {
+  const pickPortrait = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) return;
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
@@ -84,47 +90,127 @@ export default function ProfileScreen() {
         : [...profile.styleTags, tag],
     });
 
+  const stats = [
+    { label: "Pieces", value: items.length, to: "/wardrobe" as const },
+    { label: "Looks", value: outfits.length, to: "/saved-looks" as const },
+    { label: "Loved", value: loved.length, to: "/wardrobe" as const },
+  ];
+
   const measurements = [
     { label: "Height", value: profile.measurements.height },
     { label: "Chest", value: profile.measurements.chest },
     { label: "Waist", value: profile.measurements.waist },
     { label: "Hips", value: profile.measurements.hips },
-    { label: "Shoe size", value: profile.measurements.shoeSize },
+    { label: "Shoe", value: profile.measurements.shoeSize },
   ];
 
   return (
     <Screen>
+      {/* The cover: the profile reads as this month's issue, starring you. */}
       <View style={styles.cover}>
-        <Image source={COVER} style={styles.coverImage} contentFit="cover" transition={500} />
-        <LinearGradient colors={gradients.paperFade} style={styles.coverFade} pointerEvents="none" />
-      </View>
+        <Animated.View entering={FadeIn.duration(700)} style={StyleSheet.absoluteFill}>
+          <Image
+            source={portrait ? { uri: portrait } : COVER}
+            style={styles.coverImage}
+            contentFit="cover"
+            contentPosition="top"
+            transition={500}
+          />
+        </Animated.View>
+        <LinearGradient colors={gradients.topShade} style={styles.coverTopScrim} pointerEvents="none" />
+        <LinearGradient
+          colors={["transparent", inkAlpha.a80, colors.ink]}
+          locations={[0, 0.5, 1]}
+          style={styles.coverBottomScrim}
+          pointerEvents="none"
+        />
 
-      <View style={styles.identity}>
-        <Pressable
-          onPress={pickAvatar}
-          accessibilityRole="button"
-          accessibilityLabel="Change profile photo"
-          style={({ pressed }) => [styles.avatar, pressed && styles.pressed]}
-        >
-          {avatarUri ? (
-            <Image source={{ uri: avatarUri }} style={styles.avatarImage} contentFit="cover" transition={300} />
-          ) : (
-            <View style={[styles.avatarFallback, { backgroundColor: profile.avatarColor }]}>
-              <Text style={styles.avatarInitial}>{displayName.slice(0, 1).toUpperCase()}</Text>
-            </View>
-          )}
-          <View style={styles.avatarBadge}>
-            <Ionicons name="camera-outline" size={10} color={colors.paper} />
-            <Text style={[type.tab, styles.avatarBadgeLabel]}>Change</Text>
+        <View style={styles.masthead}>
+          <View>
+            <Text style={styles.wordmark}>Atelier</Text>
+            <Text style={styles.issue}>The {issue} issue</Text>
           </View>
-        </Pressable>
-
-        <View style={styles.identityText}>
-          <Text style={[type.eyebrow, styles.ash]}>Your profile</Text>
-          <Text style={[type.h2, styles.name]}>{displayName}</Text>
+          <Pressable
+            onPress={pickPortrait}
+            accessibilityRole="button"
+            accessibilityLabel="Change cover portrait"
+            style={({ pressed }) => [styles.portraitButton, pressed && styles.pressed]}
+          >
+            <Ionicons name="camera-outline" size={12} color={colors.paper} />
+            <Text style={styles.portraitLabel}>Portrait</Text>
+          </Pressable>
         </View>
+
+        <Animated.View entering={FadeInDown.duration(600).delay(150)} style={styles.coverFoot}>
+          <Text style={[type.eyebrow, styles.onCoverDim]}>The wardrobe of</Text>
+          <Text style={styles.coverName} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.6}>
+            {displayName}
+          </Text>
+          <Text style={styles.coverLine}>
+            {season ? `A ${season.name} palette` : "Palette yet to be read"}
+            {profile.styleTags.length ? ` — ${profile.styleTags.slice(0, 2).join(", ").toLowerCase()}.` : "."}
+          </Text>
+        </Animated.View>
       </View>
 
+      {/* Figures, set like a masthead's contents line. */}
+      <View style={styles.stats} accessibilityLabel="Your numbers">
+        {stats.map(({ label, value, to }, index) => (
+          <Pressable
+            key={label}
+            onPress={() => router.push(to)}
+            accessibilityRole="button"
+            accessibilityLabel={`${value} ${label}`}
+            style={({ pressed }) => [styles.stat, index > 0 && styles.statDivided, pressed && styles.statPressed]}
+          >
+            <Text style={styles.statValue}>{value}</Text>
+            <Text style={[type.tab, styles.statLabel]}>{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      {/* Most loved: the pieces that make the wardrobe yours. */}
+      <View style={styles.sectionWide}>
+        <View style={styles.padded}>
+          <SectionHeader title="Most loved" action="Wardrobe" onAction={() => router.push("/wardrobe")} />
+        </View>
+        {loved.length === 0 ? (
+          <View style={styles.lovedEmpty}>
+            <Ionicons name="heart-outline" size={18} color={colors.ash} />
+            <Text style={[type.small, styles.lovedEmptyText]}>
+              Heart pieces in your wardrobe and they will be kept here, front and centre.
+            </Text>
+          </View>
+        ) : (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.lovedRail}
+            style={styles.lovedScroll}
+          >
+            {loved.map((item, index) => (
+              <Animated.View
+                key={item.id}
+                entering={FadeInDown.duration(400).delay(Math.min(index, 6) * 40)}
+                style={styles.lovedItem}
+              >
+                <View>
+                  <GarmentThumb item={item} style={styles.lovedThumb} silhouetteSize={52} />
+                  <Text style={styles.lovedNumber}>{String(index + 1).padStart(2, "0")}</Text>
+                </View>
+                <Text style={styles.lovedBrand} numberOfLines={1}>
+                  {item.brand ?? item.category}
+                </Text>
+                <Text style={styles.lovedName} numberOfLines={1}>
+                  {item.name}
+                </Text>
+              </Animated.View>
+            ))}
+          </ScrollView>
+        )}
+      </View>
+
+      {/* Colour DNA as a swatch book. */}
       <View style={styles.section}>
         <SectionHeader
           title="Colour DNA"
@@ -133,35 +219,50 @@ export default function ProfileScreen() {
         />
         {season ? (
           <Animated.View entering={FadeInDown.duration(500)} style={styles.dnaCard}>
-            <View style={styles.dnaCardHead}>
-              <Text style={type.h3}>{season.name}</Text>
-              <Text style={[type.small, styles.dnaTagline]}>{season.tagline}</Text>
+            <View style={styles.dnaHead}>
+              <View style={styles.dnaHeadLeft}>
+                <Text style={[type.eyebrow, styles.onDarkDim]}>Your season</Text>
+                <Text style={styles.dnaSeason}>{season.name}</Text>
+              </View>
+              <Text style={styles.dnaTagline}>{season.tagline}</Text>
             </View>
-            <View style={styles.paletteRow}>
+            <View style={styles.dnaPalette}>
               {season.palette.map((hex) => (
-                <View key={hex} style={[styles.paletteSwatch, { backgroundColor: hex }]} />
+                <View key={hex} style={[styles.dnaSwatch, { backgroundColor: hex }]}>
+                  <Text style={styles.dnaHex}>{hex.replace("#", "")}</Text>
+                </View>
               ))}
             </View>
           </Animated.View>
         ) : (
           <Pressable
             onPress={() => router.push("/color-quiz")}
+            accessibilityRole="button"
             style={({ pressed }) => [styles.dnaPrompt, pressed && styles.pressed]}
           >
-            <Text style={type.h4}>Not analysed yet</Text>
-            <Text style={[type.body, styles.dnaPromptBody]}>
-              Four questions unlock your seasonal palette and the match checker on every piece.
-            </Text>
-            <View style={styles.dnaPromptCta}>
-              <Text style={type.caps}>Take the quiz</Text>
-              <Ionicons name="arrow-forward" size={13} color={colors.ink} />
+            <View style={styles.dnaPromptCopy}>
+              <Text style={[type.eyebrow, styles.onDarkDim]}>Not analysed yet</Text>
+              <Text style={styles.dnaPromptTitle}>Find the colours</Text>
+              <Text style={[styles.dnaPromptTitle, styles.italic]}>made for you.</Text>
+              <View style={styles.dnaPromptCta}>
+                <Text style={[type.caps, styles.onDark]}>Take the quiz · 4 questions</Text>
+                <Ionicons name="arrow-forward" size={13} color={colors.paper} />
+              </View>
+            </View>
+            <View style={styles.dnaTeaser} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              {TEASER_COLOURS.map((hex) => (
+                <View key={hex} style={[styles.dnaTeaserStripe, { backgroundColor: hex }]} />
+              ))}
             </View>
           </Pressable>
         )}
       </View>
 
       <View style={styles.section}>
-        <SectionHeader title="Style tags" />
+        <SectionHeader title="Style signature" />
+        <Text style={[type.small, styles.signatureIntro]}>
+          Choose the words that describe you. Your stylist leans on them for every suggestion.
+        </Text>
         <View style={styles.tagRow}>
           {tagChoices.map((tag) => (
             <Chip key={tag} label={tag} selected={profile.styleTags.includes(tag)} onPress={() => toggleTag(tag)} />
@@ -169,16 +270,37 @@ export default function ProfileScreen() {
         </View>
       </View>
 
+      {/* The fit card, read like a tailor's ticket. */}
       <View style={styles.section}>
-        <SectionHeader title="Measurements" action="Edit" onAction={() => router.push("/measurements")} />
-        <View style={styles.list}>
-          {measurements.map(({ label, value }) => (
-            <View key={label} style={styles.measurementRow}>
-              <Text style={type.body}>{label}</Text>
-              <Text style={[type.h5, styles.measurementValue, !value && styles.ash]}>{value || "Not set"}</Text>
+        <SectionHeader title="Fit card" action="Edit" onAction={() => router.push("/measurements")} />
+        <View style={styles.fitCard}>
+          {measurements.map(({ label, value }, index) => (
+            <View key={label} style={[styles.fitCell, index > 0 && styles.fitCellDivided]}>
+              <Text style={styles.fitLabel}>{label}</Text>
+              <Text style={[styles.fitValue, !value && styles.ash]} numberOfLines={1}>
+                {value || "—"}
+              </Text>
             </View>
           ))}
         </View>
+      </View>
+
+      <View style={styles.section}>
+        <Pressable
+          onPress={() => router.push("/saved-looks")}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.savedRow, pressed && styles.pressed]}
+        >
+          <View style={styles.savedText}>
+            <Text style={styles.savedTitle}>Saved looks</Text>
+            <Text style={[type.small, styles.savedHint]}>
+              {outfits.length === 0
+                ? "Your archive is empty — build your first look."
+                : `${outfits.length} look${outfits.length === 1 ? "" : "s"} in your archive`}
+            </Text>
+          </View>
+          <Ionicons name="arrow-up-outline" size={18} color={colors.ink} style={styles.savedArrow} />
+        </Pressable>
       </View>
 
       <View style={styles.section}>
@@ -218,73 +340,193 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   ash: { color: colors.ash },
+  italic: { fontFamily: fonts.displayItalic },
   pressed: { opacity: 0.85 },
+  onDark: { color: colors.paper },
+  onDarkDim: { color: paperAlpha.a60 },
+  onCoverDim: { color: paperAlpha.a70 },
 
-  cover: { height: 168, width: "100%", overflow: "hidden" },
+  cover: { height: 520, width: "100%", overflow: "hidden", backgroundColor: colors.ink },
   coverImage: { width: "100%", height: "100%" },
-  coverFade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 80 },
+  coverTopScrim: { position: "absolute", left: 0, right: 0, top: 0, height: 144 },
+  coverBottomScrim: { position: "absolute", left: 0, right: 0, bottom: 0, height: "62%" },
 
-  // Lifts the avatar up across the cover's lower edge.
-  identity: { marginTop: -56, paddingHorizontal: gutter, flexDirection: "row", alignItems: "flex-end", gap: spacing.lg },
-  avatar: {
-    width: 96,
-    height: 96,
-    borderWidth: 1,
-    borderColor: colors.paper,
-    backgroundColor: colors.sand,
-    overflow: "hidden",
-    ...shadow.lift,
-  },
-  avatarImage: { width: "100%", height: "100%" },
-  avatarFallback: { flex: 1, alignItems: "center", justifyContent: "center" },
-  avatarInitial: { fontFamily: type.h1.fontFamily, fontSize: 34, lineHeight: 40, color: colors.paper },
-  avatarBadge: {
+  masthead: {
     position: "absolute",
     left: 0,
     right: 0,
-    bottom: 0,
+    top: 0,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    paddingHorizontal: gutter,
+    paddingTop: spacing.xl,
+  },
+  wordmark: {
+    fontFamily: fonts.display,
+    fontSize: 22,
+    lineHeight: 24,
+    letterSpacing: 7,
+    textTransform: "uppercase",
+    color: colors.paper,
+  },
+  issue: {
+    marginTop: spacing.sm,
+    fontFamily: fonts.medium,
+    fontSize: 9,
+    lineHeight: 12,
+    letterSpacing: 2.2,
+    textTransform: "uppercase",
+    color: paperAlpha.a70,
+  },
+  portraitButton: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: spacing.xs,
-    paddingVertical: 5,
-    backgroundColor: inkAlpha.a70,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: paperAlpha.a40,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
-  avatarBadgeLabel: { fontSize: 8, color: colors.paper },
-  identityText: { paddingBottom: spacing.xs },
-  name: { marginTop: spacing.sm },
+  portraitLabel: {
+    fontFamily: fonts.medium,
+    fontSize: 9,
+    lineHeight: 12,
+    letterSpacing: 1.6,
+    textTransform: "uppercase",
+    color: colors.paper,
+  },
+
+  coverFoot: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: gutter, paddingBottom: spacing.xl },
+  coverName: { marginTop: spacing.md, fontFamily: fonts.display, fontSize: 60, lineHeight: 58, color: colors.paper },
+  coverLine: {
+    marginTop: spacing.md,
+    fontFamily: fonts.displayItalic,
+    fontSize: 17,
+    lineHeight: 24,
+    color: paperAlpha.a85,
+  },
+
+  stats: { flexDirection: "row", backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: inkAlpha.a10 },
+  stat: { flex: 1, alignItems: "center", paddingVertical: 20 },
+  statDivided: { borderLeftWidth: 1, borderLeftColor: inkAlpha.a10 },
+  statPressed: { backgroundColor: colors.sand },
+  statValue: { fontFamily: fonts.display, fontSize: 34, lineHeight: 36, color: colors.ink },
+  statLabel: { marginTop: spacing.sm, color: colors.smoke },
 
   section: { marginTop: spacing.xxxl, paddingHorizontal: gutter },
+  sectionWide: { marginTop: spacing.xxxl },
+  padded: { paddingHorizontal: gutter },
 
-  dnaCard: { marginTop: spacing.xl, borderWidth: 1, borderColor: inkAlpha.a10, backgroundColor: colors.card },
-  dnaCardHead: { paddingHorizontal: spacing.xl, paddingTop: spacing.xl },
-  dnaTagline: { marginTop: 6 },
-  paletteRow: { flexDirection: "row", marginTop: spacing.xl },
-  paletteSwatch: { flex: 1, height: 40 },
-
-  dnaPrompt: {
-    marginTop: spacing.xl,
+  lovedEmpty: {
+    marginHorizontal: gutter,
+    marginTop: spacing.lg,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.lg,
     borderWidth: 1,
     borderStyle: "dashed",
     borderColor: inkAlpha.a20,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.xxl,
+    paddingHorizontal: 20,
+    paddingVertical: spacing.xl,
   },
-  dnaPromptBody: { marginTop: spacing.sm, maxWidth: 320 },
-  dnaPromptCta: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.lg },
+  lovedEmptyText: { flex: 1 },
+  lovedScroll: { marginTop: spacing.lg },
+  lovedRail: { gap: spacing.md, paddingHorizontal: gutter, paddingBottom: 4 },
+  lovedItem: { width: 132 },
+  lovedThumb: { width: 132, height: 172 },
+  // A soft shadow, because it sits on whatever the piece looks like, pale or not.
+  lovedNumber: {
+    position: "absolute",
+    left: 8,
+    top: 8,
+    fontFamily: fonts.display,
+    fontSize: 13,
+    color: colors.paper,
+    textShadowColor: inkAlpha.a70,
+    textShadowRadius: 4,
+    textShadowOffset: { width: 0, height: 1 },
+  },
+  lovedBrand: {
+    marginTop: spacing.sm,
+    fontFamily: fonts.medium,
+    fontSize: 9,
+    lineHeight: 12,
+    letterSpacing: 1.6,
+    textTransform: "uppercase",
+    color: colors.ash,
+  },
+  lovedName: { marginTop: 2, fontFamily: fonts.display, fontSize: 14, lineHeight: 18, color: colors.ink },
 
+  dnaCard: { marginTop: spacing.xl, backgroundColor: colors.ink, padding: 20 },
+  dnaHead: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: spacing.lg },
+  dnaHeadLeft: { flexShrink: 1 },
+  dnaSeason: { marginTop: spacing.sm, fontFamily: fonts.display, fontSize: 34, lineHeight: 36, color: colors.paper },
+  dnaTagline: {
+    maxWidth: 150,
+    textAlign: "right",
+    fontFamily: fonts.displayItalic,
+    fontSize: 12,
+    lineHeight: 16,
+    color: paperAlpha.a70,
+  },
+  dnaPalette: { flexDirection: "row", gap: 6, height: 112, marginTop: spacing.xl },
+  dnaSwatch: { flex: 1, justifyContent: "flex-end" },
+  dnaHex: {
+    paddingVertical: 4,
+    textAlign: "center",
+    fontFamily: fonts.medium,
+    fontSize: 7.5,
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    color: paperAlpha.a92,
+    backgroundColor: inkAlpha.a40,
+  },
+
+  dnaPrompt: { marginTop: spacing.xl, flexDirection: "row", backgroundColor: colors.ink, overflow: "hidden" },
+  dnaPromptCopy: { flex: 1, paddingHorizontal: 20, paddingVertical: spacing.xl },
+  dnaPromptTitle: { marginTop: spacing.sm, fontFamily: fonts.display, fontSize: 24, lineHeight: 27, color: colors.paper },
+  dnaPromptCta: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.lg },
+  dnaTeaser: { width: 64 },
+  dnaTeaserStripe: { flex: 1 },
+
+  signatureIntro: { marginTop: spacing.lg },
   tagRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.lg },
 
-  list: { marginTop: spacing.md },
-  measurementRow: {
+  fitCard: {
+    marginTop: 20,
     flexDirection: "row",
-    alignItems: "baseline",
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: inkAlpha.a10,
+  },
+  fitCell: { flex: 1, alignItems: "center", paddingVertical: spacing.lg },
+  fitCellDivided: { borderLeftWidth: 1, borderLeftColor: inkAlpha.a10 },
+  fitLabel: {
+    fontFamily: fonts.medium,
+    fontSize: 9,
+    lineHeight: 12,
+    letterSpacing: 1.4,
+    textTransform: "uppercase",
+    color: colors.ash,
+  },
+  fitValue: { marginTop: spacing.sm, paddingHorizontal: 4, fontFamily: fonts.display, fontSize: 17, lineHeight: 22, color: colors.ink },
+
+  savedRow: {
+    flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
     borderBottomWidth: 1,
-    borderBottomColor: inkAlpha.a8,
-    paddingVertical: 14,
+    borderBottomColor: inkAlpha.a10,
+    paddingVertical: spacing.lg,
   },
-  measurementValue: { fontSize: 16, lineHeight: 20 },
+  savedText: { flex: 1 },
+  savedTitle: { fontFamily: fonts.display, fontSize: 22, lineHeight: 28, color: colors.ink },
+  savedHint: { marginTop: 4 },
+  // "arrow-up" turned to point up and to the right, which Ionicons has no glyph for.
+  savedArrow: { transform: [{ rotate: "45deg" }] },
+
+  list: { marginTop: spacing.md },
   preferenceRow: {
     flexDirection: "row",
     alignItems: "center",

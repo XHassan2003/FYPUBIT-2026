@@ -1,6 +1,6 @@
 # AI Personal Stylist
 
-Two halves. A React Native app — five tabs (Home, Style, Wardrobe, Looks,
+Two halves. A React Native app — five tabs (Home, Wardrobe, Try-on, Looks,
 Profile), four modals (Add Piece, Colour Quiz, Saved Looks, Measurements) and
 the virtual try-on flow, all reading from one shared store, behind Clerk sign-in
 with email or Google. And a Python
@@ -126,11 +126,12 @@ back to the seeded profile name last. It is derived on each render rather than
 copied into the store — the store is persisted, so a copy would outlive the
 session and greet the next person by the last person's name.
 
-Profile's avatar works the same way, in order: a photo picked in the app, then
-the Google account's picture, then the initial on ink. It tests `user.hasImage`
-rather than `user.imageUrl`, because `imageUrl` is *always* populated — Clerk
-generates an initials avatar when there is no real photo, and rendering that
-would quietly replace our fallback with one in someone else's palette.
+Profile's cover works on a simpler rule: a portrait picked in the app, otherwise
+the bundled editorial photograph. The Google account's picture is deliberately
+not used — it is a few hundred pixels across, fine in a small circle and soft
+stretched over a 520pt cover. (If it is ever used again, test `user.hasImage`
+rather than `user.imageUrl`: `imageUrl` is *always* populated, because Clerk
+generates an initials avatar when there is no real photo.)
 
 Routing is gated in `app/_layout.tsx` with `Stack.Protected`: the tabs, try-on
 and the modals are unreachable while signed out, and the auth screens are unreachable
@@ -194,11 +195,11 @@ app/(auth)/              welcome, introduction, sign-in and sign-up — only whi
 app/sso-callback.tsx     the Google redirect's landing route — outside both guards
 app/try-on.tsx           Virtual try-on — the five steps, in order
 app/(tabs)/_layout.tsx   tab bar — a floating pill with try-on raised from its middle
-app/(tabs)/index.tsx     Home     — try-on landing: hero, the two steps, piece rail, last look
-app/(tabs)/style.tsx     Style    — hero, occasion chips, look rail, Colour DNA, stats
+app/(tabs)/index.tsx     Home     — what "/" opens, so the first screen after sign-in: hero, occasion chips, look rail, Colour DNA, stats
 app/(tabs)/wardrobe.tsx  Wardrobe — filters, 2-col masonry, add button, long-press delete
+app/(tabs)/tryon.tsx     Try-on   — the raised middle button's landing: hero, the two steps, piece rail, last look
 app/(tabs)/builder.tsx   Looks    — occasion, Style me, the look as a collage, a row per category, Saved looks
-app/(tabs)/profile.tsx   Profile  — avatar, Colour DNA, tags, measurements, toggles
+app/(tabs)/profile.tsx   Profile  — magazine cover, stats, most loved, Colour DNA, style signature, fit card
 app/add-item.tsx         Add Piece modal  — photo picker, category, colour, occasions
 app/color-quiz.tsx       Colour Quiz modal — four questions, seasonal palette result
 app/saved-looks.tsx      Saved Looks modal — every saved look, try it on again or delete it
@@ -245,8 +246,8 @@ components/LookCanvas.tsx       the Looks collage and its colour-harmony score
 components/PhotoViewer.tsx      a try-on result or photo, whole and full screen
 
 assets/images/onboarding/ four generated photographs: three slides and Welcome
-assets/images/editorial/  seven photographs used by Home, Style, Wardrobe, Looks,
-                          Profile, the quiz result and the try-on sample
+assets/images/editorial/  seven photographs used by Home, the try-on screen, Wardrobe,
+                          Looks, Profile, the quiz result and the try-on sample
 
 service/                 the Python service — eight endpoints: /recommend, /match,
                          /analyse, /try-on, /wardrobe (GET/PUT), /wardrobe/images,
@@ -260,7 +261,7 @@ parallel without stepping on each other:
 
 | Person | Owns | Files |
 | --- | --- | --- |
-| A | Style + Home | `app/(tabs)/style.tsx`, `app/(tabs)/index.tsx` |
+| A | Home + Try-on landing | `app/(tabs)/index.tsx`, `app/(tabs)/tryon.tsx` |
 | B | Wardrobe + Add Piece | `app/(tabs)/wardrobe.tsx`, `app/add-item.tsx` |
 | C | Looks + Virtual try-on | `app/(tabs)/builder.tsx`, `app/saved-looks.tsx`, `app/try-on.tsx`, `components/TryOnSteps.tsx` |
 | D | Profile, Colour Quiz + shared components | `app/(tabs)/profile.tsx`, `app/color-quiz.tsx`, `app/measurements.tsx`, `components/`, `constants/` |
@@ -284,7 +285,7 @@ branch without telling the group. Those two files are the shared contract.
   them by accident. Nothing outside `app/(auth)`, `components/AuthLayout.tsx`
   and `components/GoogleButton.tsx` should import from that block.
 - **Heroes are one file each**, named for the screen they serve. Swapping one is
-  a file replacement, not a code change. What the slot on Home wants, if it is
+  a file replacement, not a code change. What the slot on the try-on screen wants, if it is
   ever changed again: portrait, a person full length, room at the top for the
   wordmark. The ink gradient covers the lower 78%, so anything below the waist
   reads as texture behind the headline rather than as subject.
@@ -492,8 +493,9 @@ Done:
 - Saved looks can be browsed, tried on again and deleted
 - Style tags and measurements are edited by their owner; new accounts start with
   neither, and the made-up values older installs carried are removed
-- Virtual try-on moved to the centre of the app: Home is the landing, and the
-  tab bar's middle tab opens it from anywhere
+- Virtual try-on sits at the centre of the app: the raised middle button opens
+  its landing screen from anywhere. Home, first in the tab bar, is the first
+  screen after sign-in
 - Virtual try-on fits a top, a bottom, shoes and accessories in one call on
   **Nano Banana Pro**. FASHN v1.6, the model before it, is still in the code: run end to end on
   real photographs it took **19–22s** for one garment and **45–57s** for two.

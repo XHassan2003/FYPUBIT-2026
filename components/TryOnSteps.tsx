@@ -212,7 +212,6 @@ interface ItemStepProps {
   onFilter: (next: Category | "all") => void;
   selected: WardrobeItem[];
   onSelect: (item: WardrobeItem) => void;
-  onContinue: () => void;
   onAddPiece: () => void;
 }
 
@@ -236,7 +235,6 @@ export function ItemStep({
   onFilter,
   selected,
   onSelect,
-  onContinue,
   onAddPiece,
 }: ItemStepProps) {
   const selectedIds = new Set(selected.map((piece) => piece.id));
@@ -293,18 +291,33 @@ export function ItemStep({
           ))}
         </View>
       )}
-
-      <View style={styles.stickyFoot}>
-        {/* Says what is picked, because with two selections the cards alone no
-            longer make it obvious — and because picking a second top silently
-            *replaces* the first rather than adding to it. Seeing the answer
-            change is how that rule explains itself. */}
-        <Text style={styles.outfitSummary} numberOfLines={1}>
-          {describeOutfit(selected)}
-        </Text>
-        <Button label="Continue" onPress={onContinue} disabled={selected.length === 0} />
-      </View>
     </Animated.View>
+  );
+}
+
+/**
+ * Step two's Continue bar. It is rendered by the screen *outside* the scroll
+ * view, so it stays on screen however long the wardrobe is — with the bar at
+ * the end of the list, a user had to scroll past every garment just to move on.
+ */
+export function ItemStepFooter({
+  selected,
+  onContinue,
+}: {
+  selected: WardrobeItem[];
+  onContinue: () => void;
+}) {
+  return (
+    <View style={styles.stickyFoot}>
+      {/* Says what is picked, because with two selections the cards alone no
+          longer make it obvious — and because picking a second top silently
+          *replaces* the first rather than adding to it. Seeing the answer
+          change is how that rule explains itself. */}
+      <Text style={styles.outfitSummary} numberOfLines={1}>
+        {describeOutfit(selected)}
+      </Text>
+      <Button label="Continue" onPress={onContinue} disabled={selected.length === 0} />
+    </View>
   );
 }
 
@@ -364,19 +377,10 @@ interface ConfirmStepProps {
   items: WardrobeItem[];
   /** Something detectably wrong with the photo — see `assessPhoto`. */
   concern?: PhotoConcern;
-  onGenerate: () => void;
-  onChangePiece: () => void;
   onChangePhoto: () => void;
 }
 
-export function ConfirmStep({
-  photo,
-  items,
-  concern,
-  onGenerate,
-  onChangePiece,
-  onChangePhoto,
-}: ConfirmStepProps) {
+export function ConfirmStep({ photo, items, concern, onChangePhoto }: ConfirmStepProps) {
   return (
     <Animated.View entering={FadeIn.duration(320)} style={styles.step}>
       <Text style={[type.eyebrow, styles.ash]}>Step three</Text>
@@ -450,21 +454,37 @@ export function ConfirmStep({
       </View>
 
       <Text style={[type.heroItalic, styles.confirmQuestion]}>Ready to see yourself in it?</Text>
+    </Animated.View>
+  );
+}
 
-      <View style={styles.stepAction}>
-        <Button
-          label="Try it on"
-          onPress={onGenerate}
-          icon={<HangerIcon size={14} color={colors.paper} />}
-        />
-      </View>
-
+/**
+ * Step three's actions. Rendered by the screen outside the scroll view, like
+ * `ItemStepFooter`: with several pieces the page is long, and the one button
+ * this step exists for should not be at the bottom of it.
+ */
+export function ConfirmStepFooter({
+  items,
+  onGenerate,
+  onChangePiece,
+}: {
+  items: WardrobeItem[];
+  onGenerate: () => void;
+  onChangePiece: () => void;
+}) {
+  return (
+    <View style={styles.stickyFoot}>
+      <Button
+        label="Try it on"
+        onPress={onGenerate}
+        icon={<HangerIcon size={14} color={colors.paper} />}
+      />
       <Pressable onPress={onChangePiece} style={styles.confirmSwap} hitSlop={6}>
         <Text style={styles.confirmSwapLabel}>
           {items.length > 1 ? "Change the pieces" : "Choose a different piece"}
         </Text>
       </Pressable>
-    </Animated.View>
+    </View>
   );
 }
 
@@ -953,7 +973,7 @@ const styles = StyleSheet.create({
   },
 
   stickyFoot: {
-    marginTop: spacing.xxl,
+    backgroundColor: colors.paper,
     borderTopWidth: 1,
     borderTopColor: inkAlpha.a10,
     paddingHorizontal: gutter,

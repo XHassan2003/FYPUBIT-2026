@@ -10,7 +10,7 @@ import * as ImagePicker from "expo-image-picker";
 // fail politely when you call it, it throws while the module is loading. Expo Go
 // ships the classic `ExpoMediaLibrary` and not the Next one, so importing the
 // root took down everything downstream: this store, then `try-on.tsx` and
-// `(tabs)/index.tsx`, which then had no default export, and finally the tab
+// `(tabs)/tryon.tsx`, which then had no default export, and finally the tab
 // layout with `Cannot read property 'ErrorBoundary' of undefined`. One bad
 // import, four unrelated-looking errors.
 //
