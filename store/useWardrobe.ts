@@ -227,7 +227,8 @@ interface WardrobeState {
   updateProfile: (patch: Partial<Profile>) => void;
   togglePreference: (key: keyof Profile["preferences"]) => void;
   setColorSeason: (season: SeasonId) => void;
-  setAvatarUri: (uri: string) => void;
+  /** `undefined` removes the cover photo. */
+  setAvatarUri: (uri: string | undefined) => void;
   matchItemToProfile: (item: WardrobeItem) => Promise<MatchResult>;
   analyseGarment: (imageBase64: string, mimeType: string) => Promise<AnalysisOutcome>;
   generateTryOn: (

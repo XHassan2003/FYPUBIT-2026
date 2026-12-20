@@ -58,7 +58,6 @@ export default function ProfileScreen() {
 
   const season = profile.colorSeason ? COLOR_SEASONS[profile.colorSeason] : undefined;
   const loved = items.filter((item) => item.favorite);
-  const issue = new Date().toLocaleDateString(undefined, { month: "long", year: "numeric" });
 
   // Only a portrait the user chose themselves fills the cover. The account's own
   // picture (a Google avatar, say) is a few hundred pixels across, which is
@@ -74,12 +73,44 @@ export default function ProfileScreen() {
     ]);
   };
 
-  const pickPortrait = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) return;
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
+  // `allowsEditing` opens the system's own crop screen — drag to reposition,
+  // pinch to zoom — which is what people know from every social app. The 3:4
+  // ratio matches the cover (Android honours it; iOS always crops a square,
+  // which the cover then centres).
+  const pickPortrait = async (source: "camera" | "library") => {
+    const permission =
+      source === "camera"
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert(
+        "Permission needed",
+        source === "camera" ? "Atelier needs camera access to take your photo." : "Atelier needs access to your photos."
+      );
+      return;
+    }
+    const options: ImagePicker.ImagePickerOptions = {
+      mediaTypes: ["images"],
+      allowsEditing: true,
+      aspect: [3, 4],
+      quality: 0.85,
+    };
+    const result =
+      source === "camera"
+        ? await ImagePicker.launchCameraAsync(options)
+        : await ImagePicker.launchImageLibraryAsync(options);
     if (!result.canceled) setAvatarUri(result.assets[0].uri);
   };
+
+  const changeCover = () =>
+    Alert.alert("Cover photo", undefined, [
+      { text: "Take a photo", onPress: () => pickPortrait("camera") },
+      { text: "Choose from library", onPress: () => pickPortrait("library") },
+      ...(portrait
+        ? [{ text: "Remove photo", style: "destructive" as const, onPress: () => setAvatarUri(undefined) }]
+        : []),
+      { text: "Cancel", style: "cancel" as const },
+    ]);
 
   // A tag saved by another version of the app stays listed, so it can be removed.
   const tagChoices = [...new Set([...STYLE_TAGS, ...profile.styleTags])];
@@ -106,7 +137,7 @@ export default function ProfileScreen() {
 
   return (
     <Screen>
-      {/* The cover: the profile reads as this month's issue, starring you. */}
+      {/* The cover: your portrait, full bleed, with the controls floated over it. */}
       <View style={styles.cover}>
         <Animated.View entering={FadeIn.duration(700)} style={StyleSheet.absoluteFill}>
           <Image
@@ -126,18 +157,14 @@ export default function ProfileScreen() {
         />
 
         <View style={styles.masthead}>
-          <View>
-            <Text style={styles.wordmark}>Atelier</Text>
-            <Text style={styles.issue}>The {issue} issue</Text>
-          </View>
           <Pressable
-            onPress={pickPortrait}
+            onPress={changeCover}
             accessibilityRole="button"
-            accessibilityLabel="Change cover portrait"
-            style={({ pressed }) => [styles.portraitButton, pressed && styles.pressed]}
+            accessibilityLabel="Change cover photo"
+            hitSlop={6}
+            style={({ pressed }) => [styles.glassButton, pressed && styles.glassPressed]}
           >
-            <Ionicons name="camera-outline" size={12} color={colors.paper} />
-            <Text style={styles.portraitLabel}>Portrait</Text>
+            <Ionicons name="camera-outline" size={18} color={colors.paper} />
           </Pressable>
         </View>
 
@@ -357,45 +384,24 @@ const styles = StyleSheet.create({
     right: 0,
     top: 0,
     flexDirection: "row",
-    alignItems: "flex-start",
-    justifyContent: "space-between",
-    paddingHorizontal: gutter,
-    paddingTop: spacing.xl,
-  },
-  wordmark: {
-    fontFamily: fonts.display,
-    fontSize: 22,
-    lineHeight: 24,
-    letterSpacing: 7,
-    textTransform: "uppercase",
-    color: colors.paper,
-  },
-  issue: {
-    marginTop: spacing.sm,
-    fontFamily: fonts.medium,
-    fontSize: 9,
-    lineHeight: 12,
-    letterSpacing: 2.2,
-    textTransform: "uppercase",
-    color: paperAlpha.a70,
-  },
-  portraitButton: {
-    flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    justifyContent: "flex-end",
+    paddingHorizontal: gutter,
+    paddingTop: spacing.lg,
+  },
+  // Glass, without a blur library: a see-through dark fill and a hairline edge
+  // read as frosted over any photograph, light or dark.
+  glassButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
     borderWidth: 1,
     borderColor: paperAlpha.a40,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    backgroundColor: inkAlpha.a35,
   },
-  portraitLabel: {
-    fontFamily: fonts.medium,
-    fontSize: 9,
-    lineHeight: 12,
-    letterSpacing: 1.6,
-    textTransform: "uppercase",
-    color: colors.paper,
-  },
+  glassPressed: { backgroundColor: inkAlpha.a70 },
 
   coverFoot: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: gutter, paddingBottom: spacing.xl },
   coverName: { marginTop: spacing.md, fontFamily: fonts.display, fontSize: 60, lineHeight: 58, color: colors.paper },
