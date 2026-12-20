@@ -10,6 +10,10 @@ venv/
 .env
 .env.local
 
+# Who has used how many try-ons today — account ids and times (limits.py).
+.tryon-usage.json
+.tryon-usage*.tmp
+
 # Output of tools/try_one.py.
 tryon-result.*
 tryon-outfit.*

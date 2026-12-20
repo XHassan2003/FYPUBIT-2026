@@ -60,7 +60,7 @@ import math
 import os
 import re
 import time
-from typing import NoReturn, Optional
+from typing import Callable, NoReturn, Optional
 
 import fal_client
 import httpx
@@ -482,12 +482,16 @@ def generate_try_on(
     person_mime_type: str,
     garments: list[dict],
     mode: str = MODE,
+    before_spend: Optional[Callable[[], None]] = None,
 ) -> dict:
     """Dress the person in the outfit. Returns base64 image bytes.
 
     `garments` is a list of {image, mimeType, name, category}: a top, a bottom
     and shoes, or any part of that, or a one-piece with or without shoes.
-    `mode` only applies to FASHN.
+    `mode` only applies to FASHN. `before_spend`, if given, is called once every
+    check has passed and the request is about to be sent, and may raise to stop
+    it — that is where the per-account limit counts a try-on, so a request
+    refused above never uses up an allowance.
 
     Raises the same three exception types as the photo analyser, so the endpoint
     treats a missing key, a quota error and a failure exactly as it already does
@@ -511,6 +515,9 @@ def generate_try_on(
     ]
 
     _require_key()
+
+    if before_spend is not None:
+        before_spend()
 
     if ENGINE == "fashn":
         passes = [

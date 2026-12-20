@@ -37,6 +37,7 @@ from models import (
     WardrobeSync,
 )
 from rules import build_outfit
+from limits import TryOnLimitReached, try_on_limiter
 from tryon import generate_try_on
 from vision import analyse_garment
 
@@ -178,8 +179,8 @@ def analyse(request: AnalyseRequest) -> AnalyseResponse:
     )
 
 
-@app.post("/try-on", response_model=TryOnResponse, dependencies=[Depends(get_current_user_id)])
-def try_on(request: TryOnRequest) -> TryOnResponse:
+@app.post("/try-on", response_model=TryOnResponse)
+def try_on(request: TryOnRequest, user_id: str = Depends(get_current_user_id)) -> TryOnResponse:
     """Dress the wearer's photograph in the chosen outfit.
 
     A model on fal — see tryon.py for which, and why. Slower and dearer than
@@ -190,13 +191,24 @@ def try_on(request: TryOnRequest) -> TryOnResponse:
     `garments` is up to six pieces: a top, a bottom, shoes and accessories for
     the head, the face and one other place. A
     piece the model cannot wear is refused before anything is spent.
+
+    Each account can start a limited number a day (see limits.py). The count is
+    taken as late as possible, once the request has passed every check, so only
+    a try-on that is really sent to the model uses one up.
     """
     try:
         result = generate_try_on(
             person_base64=request.person,
             person_mime_type=request.person_mime_type,
             garments=[garment.model_dump(by_alias=True) for garment in request.garments],
+            before_spend=lambda: try_on_limiter().claim(user_id),
         )
+    except TryOnLimitReached as err:
+        raise HTTPException(
+            status_code=429,
+            detail=str(err),
+            headers={"Retry-After": str(err.retry_after)},
+        ) from err
     except VisionUnavailable as err:
         raise HTTPException(status_code=503, detail=str(err)) from err
     except VisionRateLimited as err:

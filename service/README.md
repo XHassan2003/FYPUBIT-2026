@@ -220,6 +220,18 @@ billed either way, so a tight ceiling spends the money and discards the result.
 Nano Banana answers with a JPEG and FASHN with a PNG. The app reads `mimeType`
 rather than assuming.
 
+**Each account can start 20 try-ons in any 24 hours** (`limits.py`), because every
+one is billed and signing in stops strangers but not one account running up the
+balance. Past it the service answers **429** with a `Retry-After` header and a
+message saying when the next one frees up. Set `TRYON_LIMIT_PER_DAY` in `.env` to
+change it, or to `0` to switch it off. A try-on counts only once it is about to be
+sent to the model: a request refused for a missing key, an impossible outfit or an
+unreadable image costs nothing and is not counted, while one that was sent and then
+failed is, because a timeout does not cancel the job on fal. The count lives in
+`service/.tryon-usage.json` (gitignored: account ids and times), so a restart does
+not hand everyone a fresh allowance. It assumes one service process; a hosted,
+multi-process service would keep the count in the database instead.
+
 ### How the try-on works
 
 `tryon.py`. `ENGINE` picks between two models on fal.
@@ -612,7 +624,7 @@ stable. See `db.py`, `db_models.py`.
 pytest
 ```
 
-From this folder, with the dev dependencies installed. 205 tests in under half a
+From this folder, with the dev dependencies installed. 225 tests in under half a
 minute — there is no reason not to run them before pushing.
 `tests/test_wardrobe.py` runs against an in-memory SQLite database, not
 Supabase, so the suite needs no `DATABASE_URL` and spends nothing.
@@ -691,6 +703,7 @@ db.py                    the SQLModel engine and session — see "Wardrobe sync"
 db_models.py             the one database table, `wardrobes`
 auth.py                  verifies a Clerk session token against Clerk's JWKS
 storage.py               uploads a garment photo to Supabase Storage
+limits.py                the per-account daily cap on try-ons, kept in a small file
 conftest.py              puts this folder on the import path for the suite;
                          the throwaway RSA keypair fixture auth tests share
 tools/try_one.py         one real try-on generation, from the command line.
@@ -708,6 +721,7 @@ tests/test_match.py      the /match endpoint, over the real request shapes
 tests/test_recommend.py  the /recommend contract — shapes and ordering
 tests/test_rules.py      the scorer's judgement — season, occasion, and what it leaves off
 tests/test_vision.py     the checking around Gemini — no test here calls it
+tests/test_limits.py     the per-account try-on limit — the window, the file, and the endpoint
 tests/test_tryon.py      the guards around the try-on model, and the request sent —
                          no test here calls fal; the happy path is stubbed
                          because a suite that spent money per run would be a trap

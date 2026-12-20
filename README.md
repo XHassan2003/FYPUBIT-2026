@@ -515,6 +515,11 @@ Done:
   the Clerk token like the wardrobe endpoints do (an unsigned or forged token
   gets a 401), so a stranger who finds the address cannot spend the Gemini and
   fal credit.
+- **A daily try-on limit per account.** Each account can start 20 try-ons in any
+  24 hours (`TRYON_LIMIT_PER_DAY`, `service/limits.py`), so one account or a stuck
+  retry cannot run down the fal balance. A try-on counts only once it is really
+  sent to the model, and the app shows the service's message, which says when the
+  next one frees up.
 - **Password reset.** "Forgot password?" on sign-in sends an emailed code, then
   takes a new password and signs the user in.
 - **Photo analysis falls back to a second model.** If the first Gemini model is
@@ -547,7 +552,7 @@ Done:
   bucket both live on Supabase's infrastructure, not this laptop, so the
   account's wardrobe and photos persist independent of whether this machine
   is even on. (The API layer that reads and writes them is a separate
-  question — see "Left".) Wired and covered by both test suites (205 passing
+  question — see "Left".) Wired and covered by both test suites (225 passing
   in `service/`, 51 in the app), and **verified end to end on a physical
   device in Expo Go**: signed in,
   added a garment with its own photo, and watched both the item and the

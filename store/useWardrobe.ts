@@ -484,8 +484,11 @@ async function fetchTryOn(
 
       if (response.status === 401) throw new Error(SESSION_REFUSED);
 
+      // Two different 429s: fal being busy, where waiting a moment helps, and
+      // the account's own daily limit, where it does not and the message says
+      // when the next try-on frees up. The service's words cover both.
       if (response.status === 429) {
-        throw new Error("The studio is busy right now. Wait a moment and try again.");
+        throw new Error(parsed ?? "The studio is busy right now. Wait a moment and try again.");
       }
 
       // The service's own words wherever it gave any. For a refused piece it

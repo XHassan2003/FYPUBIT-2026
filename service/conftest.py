@@ -14,6 +14,18 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 
+@pytest.fixture(autouse=True)
+def isolated_try_on_count(tmp_path, monkeypatch):
+    """Keep every test's try-ons out of the real usage file, and out of each other's."""
+    import limits
+
+    monkeypatch.setenv("TRYON_USAGE_FILE", str(tmp_path / "usage.json"))
+    monkeypatch.delenv("TRYON_LIMIT_PER_DAY", raising=False)
+    limits.reset()
+    yield
+    limits.reset()
+
+
 @pytest.fixture()
 def signed_in(monkeypatch):
     """Stand in for a verified Clerk session, for tests of what lies behind it."""
