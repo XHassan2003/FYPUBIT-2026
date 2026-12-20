@@ -497,6 +497,29 @@ Done:
 - Virtual try-on fits a top, a bottom, shoes and accessories in one call on
   **Nano Banana Pro**. FASHN v1.6, the model before it, is still in the code: run end to end on
   real photographs it took **19–22s** for one garment and **45–57s** for two.
+- **Looks is a styled collage.** Pieces sit in a head-to-toe layout rather than a
+  list; **Style me** shuffles the cards and settles them on the recommender's
+  pick for the chosen occasion, a tap swaps a piece and a long press removes it,
+  and the look carries a colour-harmony score out of 100
+  (`data/harmony.ts`, a port of the service's `color.py`). A dress takes the top
+  and bottom's place, and a cap, glasses and a bag can be worn together.
+- **Virtual try-on takes up to six pieces in one call**, one per body slot: a
+  top, a bottom (or a dress), shoes, and a cap, glasses and a bag. Draped
+  lower garments are named in the instruction so a dhoti keeps its pleats and
+  is not tailored into trousers; run end to end on a real dhoti with an
+  embroidered kurta.
+- **The try-on result can be viewed whole.** The result screen crops to fill the
+  phone, so tapping the picture, or the expand button, opens it full screen
+  and uncropped, with the same **Look / You** switch (`components/PhotoViewer.tsx`).
+- **The paid endpoints need a signed-in user.** `/analyse` and `/try-on` verify
+  the Clerk token like the wardrobe endpoints do (an unsigned or forged token
+  gets a 401), so a stranger who finds the address cannot spend the Gemini and
+  fal credit.
+- **Password reset.** "Forgot password?" on sign-in sends an emailed code, then
+  takes a new password and signs the user in.
+- **Photo analysis falls back to a second model.** If the first Gemini model is
+  overloaded or silent it tries another, and the app waits up to 60s for it,
+  rather than failing on a busy moment.
 - The colour analysis feature — quiz, seasonal palettes, per-item match checker
 - Full design system and eighteen shared components
 - Email and Google sign-in, both verified on a device
@@ -554,13 +577,18 @@ Done:
 
 Left:
 
-- **Judging Nano Banana Pro on more photos.** One real three-piece try-on has run,
-  in 29s. How reliably it keeps a face and copies a print needs several more, and
-  no try-on with an accessory has been run.
-- **A phone check of the newest changes.** Saved looks, the Measurements and
-  style tag editing, and "Try it on" from Looks pass the typecheck and were
-  clicked through in a browser with a stand-in wardrobe, but have not been run
+- **Judging Nano Banana Pro on more photos.** A handful of real try-ons have run
+  (a three-piece outfit in 29s, a dhoti with a kurta), but how reliably it keeps
+  a face and copies a print needs more, and the six-piece case, a cap and
+  glasses together, has had little. The model redraws the whole photograph, so
+  these are judged by eye.
+- **A phone check of the newest changes.** The Looks collage and Style me
+  animation, full-screen viewing and password reset pass the typecheck, tests
+  and an Android bundle, and the collage was checked in a browser, but the
+  shuffle animation, haptics and full-screen view have not been confirmed
   on a device. Clearing a try-on on sign-out is covered by tests only.
+- **A recorded demo.** The demo script is up to date; the video itself has to be
+  re-recorded to show the features above (the one on file predates them).
 - **Somewhere to host the FastAPI service itself.** The database and photo
   storage are hosted on Supabase (see above) — this is specifically about the
   Python process that reads and writes them. It still runs on a laptop on the
@@ -576,7 +604,10 @@ Left:
   in" below.
 - **The offline fallback.** `buildLocalOutfit()` is still the original
   random-within-category rule, and is now the last placeholder in the codebase.
-  It says so on screen, which is why it has survived this long.
+  It says so on screen, which is why it has survived this long. It also ignores
+  dresses, which the service's recommender and Looks both handle.
+- **The report.** The written report predates the account sync, Nano Banana
+  Pro, Looks and the sign-in lock, and needs those sections.
 
 Optional, if time allows: a development build (removes the Expo Go ceiling),
 OpenCV and YOLO in place of Gemini for garment analysis, and fitting the
