@@ -10,8 +10,9 @@ export interface OnboardingSlide {
   alt: string;
 }
 
-// Copy and photography come from the Magic Patterns design. The photos are
-// bundled so the first launch does not depend on the network.
+// Copy comes from the Magic Patterns design; the photographs are the
+// ones Magic Patterns generated for it (see the README). They are bundled so the first launch
+// does not depend on the network.
 export const onboardingSlides: OnboardingSlide[] = [
   {
     id: "discover",
@@ -20,7 +21,7 @@ export const onboardingSlides: OnboardingSlide[] = [
     titleAccent: "your style.",
     description: "The season’s defining pieces and curated edits, chosen for how you actually dress.",
     image: require("@/assets/images/onboarding/discover.jpg"),
-    alt: "A model in a tailored black coat walking through minimalist architecture",
+    alt: "A young woman choosing block-print fabric at a market stall in Lahore",
   },
   {
     id: "personal",
@@ -29,7 +30,7 @@ export const onboardingSlides: OnboardingSlide[] = [
     titleAccent: "personal.",
     description: "Recommendations and outfit inspiration shaped around your wardrobe, your colours and your day.",
     image: require("@/assets/images/onboarding/personal.jpg"),
-    alt: "A close crop of a cream silk blouse beneath a beige trench coat",
+    alt: "A young man taking a mirror selfie in a cream knit and baggy trousers",
   },
   {
     id: "elevate",
@@ -38,6 +39,6 @@ export const onboardingSlides: OnboardingSlide[] = [
     titleAccent: "your wardrobe.",
     description: "Explore new pairings, try looks on yourself, and find the style that is unmistakably yours.",
     image: require("@/assets/images/onboarding/elevate.jpg"),
-    alt: "A curated wardrobe rail of black, white and camel garments",
+    alt: "Friends in shalwar kameez and embroidered kurtas on a rooftop at Eid evening",
   },
 ];

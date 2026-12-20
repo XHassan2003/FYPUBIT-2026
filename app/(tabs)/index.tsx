@@ -120,7 +120,7 @@ export default function HomeScreen() {
       <View>
         <View style={styles.hero}>
           <Animated.View style={[styles.heroImageWrap, heroStyle]}>
-            <Image source={HERO} style={styles.heroImage} contentFit="cover" transition={600} />
+            <Image source={HERO} style={styles.heroImage} contentFit="cover" contentPosition="top" transition={600} />
           </Animated.View>
           <LinearGradient colors={gradients.paperFade} style={styles.heroFade} pointerEvents="none" />
           <View style={styles.heroTop}>

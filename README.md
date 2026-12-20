@@ -245,9 +245,10 @@ components/Toggle.tsx           square switch for preferences
 components/LookCanvas.tsx       the Looks collage and its colour-harmony score
 components/PhotoViewer.tsx      a try-on result or photo, whole and full screen
 
-assets/images/onboarding/ four generated photographs: three slides and Welcome
-assets/images/editorial/  seven photographs used by Home, the try-on screen, Wardrobe,
-                          Looks, Profile, the quiz result and the try-on sample
+assets/images/onboarding/ four photographs (Magic Patterns): three slides and Welcome
+assets/images/editorial/  photographs used by Home, the try-on screen, Wardrobe, Profile,
+                          the quiz result, the sign-in cards and the try-on sample
+                          (`builder-stage.jpg` is unused)
 
 service/                 the Python service — eight endpoints: /recommend, /match,
                          /analyse, /try-on, /wardrobe (GET/PUT), /wardrobe/images,
@@ -297,6 +298,33 @@ branch without telling the group. Those two files are the shared contract.
 - **Motion** — Reanimated throughout: staggered grid entrances, the hero's slow
   scale-in, the animated match score, and a real drag-to-dismiss sheet. Every
   transition shares one easing curve, defined in `constants/theme.ts`.
+
+## Photographs
+
+The pictures in `assets/images/onboarding/` and `assets/images/editorial/` are
+the ones from the Magic Patterns design (v18): AI-generated, Gen Z and unisex,
+with a Pakistani fashion touch (kurtas, Lahore streets, Eid). They are kept at
+their original sizes. Each lives at
+`https://cdn.magicpatterns.com/patterns/generated-images/<id>.jpg`:
+
+| File | Magic Patterns image id |
+|---|---|
+| onboarding/welcome.jpg | 98026c5b-ba49-4331-a8b8-e0c5a7acdc66 |
+| onboarding/discover.jpg | 815b500d-5c93-495d-9645-7a94a4ba230f |
+| onboarding/personal.jpg | a74bd8c0-a9c5-48b9-b769-7bf46a92cb78 |
+| onboarding/elevate.jpg | c39ff8f6-8c85-4a77-aeed-a0c8707fe49a |
+| editorial/today-hero.jpg | 1b386458-8c64-42dd-bafa-9dd922e5c4c1 |
+| editorial/home-hero.jpg | b4320bdc-e6fd-4918-bd34-2cb208471d9e |
+| editorial/profile-cover.jpg | f80a4b00-d10f-4d4c-8692-f7943d2b859b |
+| editorial/quiz-result.jpg | 524b02bb-8797-41ad-9e16-6802ee347fc3 |
+| editorial/wardrobe-empty.jpg | b0ba6f5e-5d61-4aad-a9b1-f89966268c18 |
+| editorial/auth-look.jpg | c0e4bc52-018f-414b-bc00-6295c0a673bf |
+| editorial/auth-fabric.jpg | dc22be71-ab82-4607-add5-d5b427e49324 |
+
+`editorial/try-on-sample.jpg` is different on purpose: a real studio photograph
+from Unsplash (free to use, no credit required), because it is the input to the
+paid try-on model and a real body works better there than a generated one.
+Retailer product photography must still never be scraped or bundled.
 
 ## Where the real AI plugs in
 

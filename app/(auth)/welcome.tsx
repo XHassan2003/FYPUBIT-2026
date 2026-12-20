@@ -45,7 +45,7 @@ function Welcome() {
           source={BACKDROP}
           style={styles.fill}
           contentFit="cover"
-          accessibilityLabel="A model in an oversized beige coat against a warm white wall"
+          accessibilityLabel="A young couple in a kurta and a black kurta walking under a red sandstone arcade"
         />
       </Animated.View>
       <LinearGradient

@@ -32,8 +32,8 @@ import { HangerIcon } from "@/components/HangerIcon";
  * only ever used by Sign In and Sign Up.
  */
 
-const LOOK_CARD = require("@/assets/images/editorial/today-hero.jpg");
-const FABRIC_CARD = require("@/assets/images/editorial/profile-cover.jpg");
+const LOOK_CARD = require("@/assets/images/editorial/auth-look.jpg");
+const FABRIC_CARD = require("@/assets/images/editorial/auth-fabric.jpg");
 
 interface AuthLayoutProps {
   /** Screen name for assistive tech — the web build's aria-label. */
