@@ -22,8 +22,6 @@ interface ScreenProps {
   contentStyle?: ViewStyle;
   /** Indices of direct children that should pin to the top as they scroll past. */
   stickyHeaderIndices?: number[];
-  /** The floating stylist button. Off only on the chat itself. */
-  assistant?: boolean;
 }
 
 export function Screen({
@@ -34,7 +32,6 @@ export function Screen({
   scroll = true,
   contentStyle,
   stickyHeaderIndices,
-  assistant = true,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
 
@@ -60,7 +57,7 @@ export function Screen({
         </Animated.View>
         {/* Before the overlay, so a confirmation card draws over the button. A
             modal runs to the bottom edge; a tab screen ends at the tab bar. */}
-        {assistant ? <StylistButton bottomInset={variant === "modal" ? insets.bottom : 0} /> : null}
+        <StylistButton bottomInset={variant === "modal" ? insets.bottom : 0} />
         {overlay}
       </View>
     </SafeAreaView>

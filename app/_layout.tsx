@@ -69,7 +69,11 @@ function RootNavigator() {
         <Stack.Screen name="color-quiz" options={{ presentation: "modal" }} />
         <Stack.Screen name="saved-looks" options={{ presentation: "modal" }} />
         <Stack.Screen name="measurements" options={{ presentation: "modal" }} />
-        <Stack.Screen name="chat" options={{ presentation: "modal" }} />
+        {/* A sheet over whatever you were on; it draws and animates itself. */}
+        <Stack.Screen
+          name="chat"
+          options={{ presentation: "transparentModal", animation: "none", contentStyle: { backgroundColor: "transparent" } }}
+        />
         {/* Full screen rather than a modal card: the result is meant to fill
             the display, and a sheet with the wardrobe showing behind it would
             undercut that. */}

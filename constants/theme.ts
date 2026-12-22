@@ -83,12 +83,26 @@ export const radii = {
   none: 0,
 };
 
+// The stylist chat only. Like the auth screens it is rounded where the rest of
+// the app is square: it sits over the app rather than being one of its pages.
+export const chatRadii = {
+  sheet: 26,
+  card: 18,
+  bubble: 18,
+  tail: 4,
+  thumb: 12,
+  pill: 999,
+};
+
 // A single soft lift, used only where a surface genuinely floats (the sheet,
 // the avatar, the wardrobe confirm card).
 export const shadow = {
   // `boxShadow` rather than `elevation`, for a soft tinted shadow on Android.
   navBar: { boxShadow: "0 10px 28px -10px rgba(21, 18, 14, 0.28)" },
   navButton: { boxShadow: "0 8px 20px -6px rgba(158, 75, 44, 0.55)" },
+  // The floating stylist: a drop shadow inside a paper halo, and its hint.
+  assistant: { boxShadow: "0 14px 30px -10px rgba(21, 18, 14, 0.55), 0 0 0 4px rgba(243, 240, 234, 0.9)" },
+  assistantHint: { boxShadow: "0 8px 24px -10px rgba(21, 18, 14, 0.35), 0 0 0 1px rgba(21, 18, 14, 0.08)" },
   // A print pinned over a dark backdrop, on the Looks screen.
   pinned: { boxShadow: "0 14px 22px -8px rgba(0, 0, 0, 0.6)" },
   lift: {

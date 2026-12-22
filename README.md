@@ -1,7 +1,7 @@
 # AI Personal Stylist
 
 Two halves. A React Native app — five tabs (Home, Wardrobe, Try-on, Looks,
-Profile), five modals (Add Piece, Colour Quiz, Saved Looks, Measurements, Stylist chat) and
+Profile), four modals (Add Piece, Colour Quiz, Saved Looks, Measurements), the stylist chat sheet and
 the virtual try-on flow, all reading from one shared store, behind Clerk sign-in
 with email or Google. And a Python
 service behind it at nine endpoints: it reads a garment out of a photograph,
@@ -205,7 +205,7 @@ app/add-item.tsx         Add Piece modal  — photo picker, category, colour, oc
 app/color-quiz.tsx       Colour Quiz modal — four questions, seasonal palette result
 app/saved-looks.tsx      Saved Looks modal — every saved look, try it on again or delete it
 app/measurements.tsx     Measurements modal — edit height, chest, waist, hips, shoe size
-app/chat.tsx             Stylist chat modal — ask what to wear, opened from the floating button
+app/chat.tsx             Stylist chat sheet — slides up over any screen, drag down to close
 
 constants/theme.ts       colours, type scale, spacing — the ONLY place for hexes
 constants/api.ts         the recommendation service's address and timeout
@@ -237,7 +237,9 @@ components/GoogleButton.tsx     the Google mark, and the SSO call behind it
 components/PhotoAnalysis.tsx    what the analyser read off the photo, and that it is editable
 components/TryOnSteps.tsx       the try-on's five steps, kept together like AuthLayout
 components/Screen.tsx           screen shell: safe area, scroll, sticky headers, entry fade, stylist button
-components/StylistButton.tsx    the round button that opens the stylist chat; tap to chat, drag to move
+components/StylistButton.tsx    the floating stylist bubble; tap to chat, drag it and it snaps to a side
+components/StylistChat.tsx      the conversation inside the sheet: prompts, look cards, try on and save
+components/StylistMark.tsx      the chat icon in a circle, used by the bubble and the chat
 components/Sheet.tsx            bottom sheet with drag-to-dismiss
 components/ItemSheet.tsx        garment detail + colour match checker, built on Sheet
 components/ItemTile.tsx         masonry tile with favourite toggle
@@ -522,11 +524,11 @@ caller: they need `CLERK_JWKS_URL` and `CLERK_ISSUER`, but not the database.
 
 Done:
 
-- The five tabs, five modals and the try-on flow, wired to the shared store
-- **A stylist you can ask.** A round chat button floats on every signed-in
-  screen (tabs, modals and try-on), can be dragged anywhere, and opens a chat
+- The five tabs, four modals, the stylist chat and the try-on flow, wired to the shared store
+- **A stylist you can ask.** A round bubble floats on every signed-in screen
+  (tabs, modals and try-on), can be dragged to either side, and opens a chat sheet
   that answers from your own wardrobe and colour season, in English or Roman Urdu,
-  shows the pieces it suggests and can send them to try-on
+  shows the pieces it suggests as a look you can save or send to try-on
   (`service/chat.py`). Checked against the real model with a made-up wardrobe;
   not yet tried on a phone.
 - An introduction on first launch and a Welcome screen before sign-in
