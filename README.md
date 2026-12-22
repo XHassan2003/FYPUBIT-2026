@@ -568,7 +568,8 @@ Done:
   takes a new password and signs the user in.
 - **Photo analysis falls back to a second model.** If the first Gemini model is
   overloaded or silent it tries another, and the app waits up to 60s for it,
-  rather than failing on a busy moment.
+  rather than failing on a busy moment. The chat does not wait on a slow model:
+  after 4 s it asks another as well and takes the first answer.
 - The colour analysis feature — quiz, seasonal palettes, per-item match checker
 - Full design system and eighteen shared components
 - Email and Google sign-in, both verified on a device

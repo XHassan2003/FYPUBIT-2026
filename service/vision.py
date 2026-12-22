@@ -22,6 +22,8 @@ being duplicated here, for the same reason the seasonal palettes do.
 import json
 import logging
 import os
+import time
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from typing import Optional
 
 from typing import NoReturn
@@ -44,6 +46,9 @@ ATTEMPTS = ((MODEL, 20), (FALLBACK_MODEL, 35))
 TRY_ANOTHER = (None, 429, 500, 502, 503, 504)
 
 log = logging.getLogger("stylist.vision")
+
+# Where calls run when two may be in flight at once; see _race.
+_calls = ThreadPoolExecutor(max_workers=16, thread_name_prefix="gemini")
 
 # Gemini bills images in 768px tiles, so there is nothing to gain from a larger
 # photo and a lot of latency to lose. The app resizes before sending; this is
@@ -91,6 +96,9 @@ def _raise_for(err: Exception) -> NoReturn:
     """
     status = status_of(err)
 
+    if isinstance(err, TimeoutError):
+        raise VisionFailed("Gemini took too long to answer. Try again.") from err
+
     if status == 429:
         raise VisionRateLimited(
             "Gemini is rate limiting this key — the free tier has a small quota. "
@@ -131,6 +139,46 @@ def _ask(request: dict, label: str = "analyse"):
             if last or status_of(err) not in TRY_ANOTHER:
                 _raise_for(err)
             log.warning("%s: %s failed, trying another — %s", label, model, str(err)[:200])
+
+
+def _race(request: dict, models: tuple, head_start: float, deadline: float, label: str):
+    """Ask the first model, and if it is slow or fails, ask the next one too.
+
+    Whichever answers first wins. For a caller who is watching the screen:
+    Gemini has been seen to sit on one request for 48 s while the next, to the
+    same model, took 1 s. A call that loses finishes on its own thread and its
+    answer is thrown away.
+    """
+    waiting = list(models)
+    running = {}
+    error: Exception = TimeoutError()
+    end = time.monotonic() + deadline
+
+    while True:
+        if waiting:
+            model = waiting.pop(0)
+            client = _client(deadline)
+            # Bound as defaults, so each thread keeps its own client alive.
+            call = lambda client=client, model=model: client.interactions.create(model=model, **request)
+            running[_calls.submit(call)] = model
+
+        left = end - time.monotonic()
+        if left <= 0 or not running:
+            break
+        done, _ = wait(running, timeout=min(head_start, left) if waiting else left, return_when=FIRST_COMPLETED)
+
+        for future in done:
+            model = running.pop(future)
+            try:
+                return future.result()
+            except Exception as err:  # noqa: BLE001 — as above
+                if status_of(err) not in TRY_ANOTHER:
+                    _raise_for(err)
+                error = err
+                log.warning("%s: %s failed, trying another — %s", label, model, str(err)[:200])
+
+    # Something still running means time ran out, whatever failed along the way.
+    _raise_for(TimeoutError() if running else error)
 
 
 def _schema(categories: list[str], occasions: list[str]) -> dict:

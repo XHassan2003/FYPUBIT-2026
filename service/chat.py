@@ -22,10 +22,20 @@ No photograph and no body measurement is sent.
 import json
 
 from errors import VisionFailed
-from vision import _ask
+from vision import FALLBACK_MODEL, MODEL, _race
 
 # The most recent turns are enough to follow "and with the other shoes?".
 HISTORY_LIMIT = 12
+# Someone is watching the screen. Gemini usually answers in a second or two but
+# now and then sits on one request for most of a minute, so it is not waited
+# out: the next model is asked as well. 3.1 leads because on 22 Dec 2026 it was
+# the steadier Lite model. FALLBACK_MODEL takes about 20 s, so it comes third.
+STEADY = "gemini-3.1-flash-lite"
+MODELS = (STEADY, MODEL, FALLBACK_MODEL, STEADY)
+# Seconds before the next model is asked too.
+HEAD_START = 4
+# Seconds in all, under CHAT_TIMEOUT_MS in constants/api.ts.
+DEADLINE = 40
 # A reply is read on a phone. Anything far past this is the model rambling.
 REPLY_LIMIT = 1500
 
@@ -92,7 +102,7 @@ def stylist_reply(
     style_tags: list[str] | None = None,
 ) -> dict:
     """Answer the last message. Returns `reply` and `itemIds`."""
-    interaction = _ask(
+    interaction = _race(
         {
             "system_instruction": _system_instruction(wardrobe, season, style_tags or []),
             "input": _turns(messages),
@@ -103,6 +113,9 @@ def stylist_reply(
                 "schema": SCHEMA,
             },
         },
+        MODELS,
+        HEAD_START,
+        DEADLINE,
         label="chat",
     )
 

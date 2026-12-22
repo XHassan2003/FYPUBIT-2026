@@ -6,11 +6,14 @@ comes back, and that only a signed-in caller can spend the quota.
 """
 
 import json
+import threading
+import time
 from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 
+import chat
 from chat import HISTORY_LIMIT, _turns
 from main import app
 
@@ -104,6 +107,91 @@ def test_an_answer_that_cannot_be_used_is_a_502(model, answer):
     model.answer = answer
 
     assert client.post("/chat", json=ask()).status_code == 502
+
+
+ANSWER = SimpleNamespace(output_text=json.dumps({"reply": "Wear the White Kurta.", "itemIds": ["a1"]}))
+
+
+def gemini(monkeypatch, *behaviours):
+    """Each call runs the next behaviour; it may raise, wait, or just return."""
+    asked = []
+    queue = list(behaviours)
+
+    def create(model, **kwargs):
+        asked.append(model)
+        if queue:
+            queue.pop(0)()
+        return ANSWER
+
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr("vision._client", lambda timeout_s: SimpleNamespace(interactions=SimpleNamespace(create=create)))
+    return asked
+
+
+@pytest.fixture()
+def stuck(monkeypatch):
+    """A call that hangs until the test is over. The waits are shortened to match."""
+    release = threading.Event()
+    monkeypatch.setattr("chat.HEAD_START", 0.1)
+    monkeypatch.setattr("chat.DEADLINE", 1)
+    yield lambda: release.wait(10)
+    release.set()
+
+
+def busy():
+    error = RuntimeError("high demand")
+    error.status_code = 503
+    raise error
+
+
+@pytest.mark.usefixtures("signed_in")
+def test_a_busy_model_is_covered_by_the_next(monkeypatch):
+    asked = gemini(monkeypatch, busy)
+
+    assert client.post("/chat", json=ask()).status_code == 200
+    assert asked == list(chat.MODELS[:2])
+
+
+@pytest.mark.usefixtures("signed_in")
+def test_a_slow_model_is_not_waited_out(monkeypatch, stuck):
+    asked = gemini(monkeypatch, stuck)
+
+    assert client.post("/chat", json=ask()).status_code == 200
+    assert asked == list(chat.MODELS[:2])
+
+
+@pytest.mark.usefixtures("signed_in")
+def test_a_slow_answer_still_counts(monkeypatch, stuck):
+    # The first is late but arrives; the rest never do.
+    gemini(monkeypatch, lambda: time.sleep(0.4), stuck, stuck, stuck)
+
+    assert client.post("/chat", json=ask()).status_code == 200
+
+
+@pytest.mark.usefixtures("signed_in")
+def test_every_model_busy_says_to_wait(monkeypatch):
+    asked = gemini(monkeypatch, busy, busy, busy, busy)
+
+    response = client.post("/chat", json=ask())
+
+    assert response.status_code == 502
+    assert "overloaded" in response.json()["detail"]
+    assert asked == list(chat.MODELS)
+
+
+@pytest.mark.usefixtures("signed_in")
+def test_no_answer_in_time_is_given_up_on(monkeypatch, stuck):
+    gemini(monkeypatch, stuck, stuck, stuck, stuck)
+
+    response = client.post("/chat", json=ask())
+
+    assert response.status_code == 502
+    assert "too long" in response.json()["detail"]
+
+
+def test_the_chat_gives_up_before_the_app_does():
+    # CHAT_TIMEOUT_MS in constants/api.ts is 60 000.
+    assert chat.DEADLINE < 60
 
 
 @pytest.mark.usefixtures("signed_in")

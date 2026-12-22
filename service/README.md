@@ -179,6 +179,11 @@ wardrobe sent is dropped, so the app never shows a piece the person does not
 own. Only the last 12 messages reach the model, nothing is stored here, and
 Gemini is asked not to store it (`store=False`). There is no daily limit on it.
 
+The chat asks `gemini-3.1-flash-lite` first. If that is busy, or has not answered
+in 4 s, `gemini-3.5-flash-lite` is asked as well, then `gemini-3.6-flash`, then
+the first again, and whichever answers first is used. It gives up after 40 s.
+See `MODELS` in `chat.py`.
+
 `POST /analyse` — reads a garment from a photograph:
 
 ```json
