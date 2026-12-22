@@ -20,6 +20,7 @@ from sqlmodel import Session
 
 import storage
 from auth import get_current_user_id
+from chat import stylist_reply
 from color import score_item_against_season
 from db import get_session, init_db
 from db_models import Wardrobe
@@ -27,6 +28,8 @@ from errors import VisionFailed, VisionRateLimited, VisionUnavailable
 from models import (
     AnalyseRequest,
     AnalyseResponse,
+    ChatRequest,
+    ChatResponse,
     ImageUploadResponse,
     MatchRequest,
     MatchResponse,
@@ -177,6 +180,32 @@ def analyse(request: AnalyseRequest) -> AnalyseResponse:
         detectedColor=garment["detectedColor"],
         deltaE=garment["deltaE"],
     )
+
+
+@app.post("/chat", response_model=ChatResponse, dependencies=[Depends(get_current_user_id)])
+def chat(request: ChatRequest) -> ChatResponse:
+    """Answer a question about what to wear, from the caller's own wardrobe.
+
+    Signed-in only, like /analyse: it spends the same Gemini quota. See chat.py.
+    """
+    if request.messages[-1].role != "user":
+        raise HTTPException(status_code=422, detail="The last message must be the user's")
+
+    try:
+        answer = stylist_reply(
+            messages=[message.model_dump() for message in request.messages],
+            wardrobe=[item.model_dump(by_alias=True, exclude_none=True) for item in request.wardrobe],
+            season=request.season.model_dump() if request.season else None,
+            style_tags=request.style_tags,
+        )
+    except VisionUnavailable as err:
+        raise HTTPException(status_code=503, detail=str(err)) from err
+    except VisionRateLimited as err:
+        raise HTTPException(status_code=429, detail=str(err)) from err
+    except VisionFailed as err:
+        raise HTTPException(status_code=502, detail=str(err)) from err
+
+    return ChatResponse(reply=answer["reply"], itemIds=answer["itemIds"])
 
 
 @app.post("/try-on", response_model=TryOnResponse)

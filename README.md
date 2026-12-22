@@ -1,12 +1,13 @@
 # AI Personal Stylist
 
 Two halves. A React Native app — five tabs (Home, Wardrobe, Try-on, Looks,
-Profile), four modals (Add Piece, Colour Quiz, Saved Looks, Measurements) and
+Profile), five modals (Add Piece, Colour Quiz, Saved Looks, Measurements, Stylist chat) and
 the virtual try-on flow, all reading from one shared store, behind Clerk sign-in
 with email or Google. And a Python
-service behind it at eight endpoints, three of them model-backed: it reads a
-garment out of a photograph, scores whole outfits on measured colour
-relationships, and puts the wearer in clothes they have not put on.
+service behind it at nine endpoints: it reads a garment out of a photograph,
+answers questions about what to wear from your own wardrobe, scores whole
+outfits on measured colour relationships, and puts the wearer in clothes they
+have not put on.
 
 **The wardrobe now belongs to the account, not just the device.** A Postgres
 database (hosted on Supabase) and three new endpoints sync `items`, `outfits`
@@ -204,6 +205,7 @@ app/add-item.tsx         Add Piece modal  — photo picker, category, colour, oc
 app/color-quiz.tsx       Colour Quiz modal — four questions, seasonal palette result
 app/saved-looks.tsx      Saved Looks modal — every saved look, try it on again or delete it
 app/measurements.tsx     Measurements modal — edit height, chest, waist, hips, shoe size
+app/chat.tsx             Stylist chat modal — ask what to wear, opened from the floating button
 
 constants/theme.ts       colours, type scale, spacing — the ONLY place for hexes
 constants/api.ts         the recommendation service's address and timeout
@@ -213,12 +215,15 @@ data/myWardrobe.ts       placeholder for the bulk-import tool's output — not c
 data/colorSeasons.ts     four seasonal palettes, the quiz questions, computeSeason()
 store/useWardrobe.ts     zustand + persist — items, outfits, profile, suggestOutfit(), matchItemToProfile()
 store/useTryOn.ts        the try-on in progress — shared by Home and the flow, not persisted
+store/useChat.ts         the conversation with the stylist, not persisted
+store/useStylistButton.ts  where the floating chat button was dragged to, remembered on the phone
 store/useOnboarding.ts   whether this phone has seen the introduction
 data/onboarding.ts       the three introduction slides: copy and photographs
 store/wardrobeSync.ts    pulls the account's wardrobe on sign-in, pushes local changes — see Account sync
 store/wardrobeMerge.ts   the three-way merge between this phone and the server
 store/__tests__/useTryOn.test.ts  the photo check on step three, both sides of every threshold
 store/__tests__/tryOnSession.test.ts  nothing of a try-on survives sign-out
+store/__tests__/useChat.test.ts  what the chat sends, retry, and no carry-over between accounts
 store/__tests__/useWardrobe.test.ts  the migrations for old seed ids and made-up profile values
 store/__tests__/wardrobeSync.test.ts  pull/push degrading to a fallback rather than throwing
 store/__tests__/wardrobeAccounts.test.ts  accounts, offline changes and uploads never lose or mix data
@@ -231,7 +236,8 @@ components/AuthLayout.tsx       the auth shell, field, submit, divider and notic
 components/GoogleButton.tsx     the Google mark, and the SSO call behind it
 components/PhotoAnalysis.tsx    what the analyser read off the photo, and that it is editable
 components/TryOnSteps.tsx       the try-on's five steps, kept together like AuthLayout
-components/Screen.tsx           screen shell: safe area, scroll, sticky headers, entry fade
+components/Screen.tsx           screen shell: safe area, scroll, sticky headers, entry fade, stylist button
+components/StylistButton.tsx    the round button that opens the stylist chat; tap to chat, drag to move
 components/Sheet.tsx            bottom sheet with drag-to-dismiss
 components/ItemSheet.tsx        garment detail + colour match checker, built on Sheet
 components/ItemTile.tsx         masonry tile with favourite toggle
@@ -250,9 +256,9 @@ assets/images/editorial/  photographs used by Home, the try-on screen, Wardrobe,
                           the quiz result, the sign-in cards and the try-on sample
                           (`builder-stage.jpg` is unused)
 
-service/                 the Python service — eight endpoints: /recommend, /match,
-                         /analyse, /try-on, /wardrobe (GET/PUT), /wardrobe/images,
-                         /health; see service/README.md
+service/                 the Python service — nine endpoints: /recommend, /match,
+                         /analyse, /chat, /try-on, /wardrobe (GET/PUT),
+                         /wardrobe/images, /health; see service/README.md
 ```
 
 ## Splitting the work across four people
@@ -509,14 +515,20 @@ needs Clerk's secret key.
 `service/.env.example` for exactly where each one comes from in the Supabase
 and Clerk dashboards. Missing any of them returns 503 from `/wardrobe` and
 `/wardrobe/images` alone; `/recommend` and `/match` keep working either way.
-`/analyse` and `/try-on` cost money per call, so they also require a signed-in
+`/analyse`, `/chat` and `/try-on` spend model credit or quota, so they also require a signed-in
 caller: they need `CLERK_JWKS_URL` and `CLERK_ISSUER`, but not the database.
 
 ## Status
 
 Done:
 
-- The five tabs, four modals and the try-on flow, wired to the shared store
+- The five tabs, five modals and the try-on flow, wired to the shared store
+- **A stylist you can ask.** A round chat button floats on every signed-in
+  screen (tabs, modals and try-on), can be dragged anywhere, and opens a chat
+  that answers from your own wardrobe and colour season, in English or Roman Urdu,
+  shows the pieces it suggests and can send them to try-on
+  (`service/chat.py`). Checked against the real model with a made-up wardrobe;
+  not yet tried on a phone.
 - An introduction on first launch and a Welcome screen before sign-in
 - Saved looks can be browsed, tried on again and deleted
 - Style tags and measurements are edited by their owner; new accounts start with
@@ -541,7 +553,7 @@ Done:
 - **The try-on result can be viewed whole.** The result screen crops to fill the
   phone, so tapping the picture, or the expand button, opens it full screen
   and uncropped, with the same **Look / You** switch (`components/PhotoViewer.tsx`).
-- **The paid endpoints need a signed-in user.** `/analyse` and `/try-on` verify
+- **The paid endpoints need a signed-in user.** `/analyse`, `/chat` and `/try-on` verify
   the Clerk token like the wardrobe endpoints do (an unsigned or forged token
   gets a 401), so a stranger who finds the address cannot spend the Gemini and
   fal credit.
@@ -582,8 +594,8 @@ Done:
   bucket both live on Supabase's infrastructure, not this laptop, so the
   account's wardrobe and photos persist independent of whether this machine
   is even on. (The API layer that reads and writes them is a separate
-  question — see "Left".) Wired and covered by both test suites (225 passing
-  in `service/`, 51 in the app), and **verified end to end on a physical
+  question — see "Left".) Wired and covered by both test suites (242 passing
+  in `service/`, 57 in the app), and **verified end to end on a physical
   device in Expo Go**: signed in,
   added a garment with its own photo, and watched both the item and the
   uploaded photo show up in Supabase's table editor and Storage browser —
@@ -724,6 +736,11 @@ not rechecked since the move to 58.
 
 ## Known gaps (say these out loud in the demo)
 
+- **The stylist chat can be wrong, and is not saved.** It is a language model
+  answering from a list of names, colours and occasions, not from the photos.
+  It has no daily limit of its own and shares the Gemini quota with photo
+  reading, so heavy chatting can make Add Piece report "busy". Your message and
+  that list go to Google to be answered.
 - **A saved look's picture does not sync.** The look and its pieces follow the
   account; the try-on image stays on the phone that generated it.
 - Virtual try-on **redraws the whole photograph**, so a face, a body shape or a

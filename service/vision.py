@@ -119,7 +119,7 @@ def _client(timeout_s: int) -> genai.Client:
     )
 
 
-def _ask(request: dict):
+def _ask(request: dict, label: str = "analyse"):
     """Ask each model in turn, moving on only if the next might fare better."""
     for model, timeout_s in ATTEMPTS:
         # Held in a variable: a client that is collected mid-call closes itself.
@@ -130,7 +130,7 @@ def _ask(request: dict):
             last = model == ATTEMPTS[-1][0]
             if last or status_of(err) not in TRY_ANOTHER:
                 _raise_for(err)
-            log.warning("analyse: %s failed, trying another — %s", model, str(err)[:200])
+            log.warning("%s: %s failed, trying another — %s", label, model, str(err)[:200])
 
 
 def _schema(categories: list[str], occasions: list[str]) -> dict:

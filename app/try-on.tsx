@@ -15,6 +15,7 @@ import {
   TryOnError,
   TryOnHeader,
 } from "@/components/TryOnSteps";
+import { StylistButton } from "@/components/StylistButton";
 import { colors, spacing } from "@/constants/theme";
 import { canTryOn, Category, Occasion, WardrobeItem } from "@/data/wardrobe";
 import { keepLook, useTryOn } from "@/store/useTryOn";
@@ -191,26 +192,30 @@ export default function TryOnScreen() {
     return (
       <View style={styles.dark}>
         <SafeAreaView style={styles.flex} edges={["top", "bottom"]}>
-          <ResultStep
-            image={result}
-            photo={photo}
-            showOriginal={showOriginal}
-            onToggleOriginal={setShowOriginal}
-            items={selected}
-            saved={saved}
-            savedToDevice={savedToDevice}
-            onBack={back}
-            onSave={onSave}
-            onSaveToDevice={onSaveToDevice}
-            onShare={onShare}
-            onAnotherOutfit={() => {
-              setSaved(false);
-              setSavedToDevice(false);
-              setStep("item");
-            }}
-            onChangePhoto={onChangePhoto}
-            onRegenerate={run}
-          />
+          <View style={styles.flex}>
+            <ResultStep
+              image={result}
+              photo={photo}
+              showOriginal={showOriginal}
+              onToggleOriginal={setShowOriginal}
+              items={selected}
+              saved={saved}
+              savedToDevice={savedToDevice}
+              onBack={back}
+              onSave={onSave}
+              onSaveToDevice={onSaveToDevice}
+              onShare={onShare}
+              onAnotherOutfit={() => {
+                setSaved(false);
+                setSavedToDevice(false);
+                setStep("item");
+              }}
+              onChangePhoto={onChangePhoto}
+              onRegenerate={run}
+            />
+            {/* Halfway up the picture: the bottom of this screen is all buttons. */}
+            <StylistButton home={MIDDLE_RIGHT} />
+          </View>
         </SafeAreaView>
         {toast ? <Toast message={toast} /> : null}
       </View>
@@ -223,46 +228,53 @@ export default function TryOnScreen() {
 
       {error ? <TryOnError message={error} onDismiss={clearError} /> : null}
 
-      {step === "generating" ? (
-        <GeneratingStep
-          photo={photo}
-          items={selected}
-          stage={stage}
-          slow={stage >= SLOW_AFTER_TICKS}
-          onCancel={() => setStep("confirm")}
-        />
-      ) : (
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          {step === "photo" ? (
-            <PhotoStep
-              photo={photo}
-              onPick={pickPhoto}
-              onUseSample={useSamplePhoto}
-              onContinue={() => setStep("item")}
-            />
-          ) : null}
+      {/* The button sits in this area, so it never covers the pinned footers. */}
+      <View style={styles.flex}>
+        {step === "generating" ? (
+          <GeneratingStep
+            photo={photo}
+            items={selected}
+            stage={stage}
+            slow={stage >= SLOW_AFTER_TICKS}
+            onCancel={() => setStep("confirm")}
+          />
+        ) : (
+          <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+            {step === "photo" ? (
+              <PhotoStep
+                photo={photo}
+                onPick={pickPhoto}
+                onUseSample={useSamplePhoto}
+                onContinue={() => setStep("item")}
+              />
+            ) : null}
 
-          {step === "item" ? (
-            <ItemStep
-              items={filtered}
-              filter={filter}
-              onFilter={setFilter}
-              selected={selected}
-              onSelect={(piece) => toggleItem(piece, selected)}
-              onAddPiece={() => router.push("/add-item")}
-            />
-          ) : null}
+            {step === "item" ? (
+              <ItemStep
+                items={filtered}
+                filter={filter}
+                onFilter={setFilter}
+                selected={selected}
+                onSelect={(piece) => toggleItem(piece, selected)}
+                onAddPiece={() => router.push("/add-item")}
+              />
+            ) : null}
 
-          {step === "confirm" && photo && selected.length > 0 ? (
-            <ConfirmStep
-              photo={photo}
-              items={selected}
-              concern={photoConcern}
-              onChangePhoto={onChangePhoto}
-            />
-          ) : null}
-        </ScrollView>
-      )}
+            {step === "confirm" && photo && selected.length > 0 ? (
+              <ConfirmStep
+                photo={photo}
+                items={selected}
+                concern={photoConcern}
+                onChangePhoto={onChangePhoto}
+              />
+            ) : null}
+          </ScrollView>
+        )}
+        {/* At the top on the photo step, where the bottom is the Camera and Gallery buttons. */}
+        {step === "generating" ? null : (
+          <StylistButton home={step === "photo" ? TOP_RIGHT : undefined} />
+        )}
+      </View>
 
       {/* Outside the scroll view, so the main button is always within reach. */}
       {step === "confirm" && photo && selected.length > 0 ? (
@@ -275,9 +287,13 @@ export default function TryOnScreen() {
   );
 }
 
+// Where the stylist button starts on the steps whose bottom corner is taken.
+const TOP_RIGHT = { x: 1, y: 0 };
+const MIDDLE_RIGHT = { x: 1, y: 0.45 };
+
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.paper },
   dark: { flex: 1, backgroundColor: colors.ink },
   flex: { flex: 1 },
-  scroll: { paddingBottom: spacing.xxxl },
+  scroll: { paddingBottom: spacing.xxxl * 2 },
 });

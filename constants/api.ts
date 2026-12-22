@@ -66,6 +66,11 @@ export const WARDROBE_SYNC_TIMEOUT_MS = 8000;
 // over the wire, not a JSON round trip.
 export const IMAGE_UPLOAD_TIMEOUT_MS = 20000;
 
+// A question to the stylist (POST /chat). Usually a few seconds, but it waits on
+// Gemini like photo analysis does, including a second model when the first is
+// busy, so it gets the same budget for the same reason.
+export const CHAT_TIMEOUT_MS = 60000;
+
 // Virtual try-on gets longer still. It runs a diffusion model rather than
 // reading an image, and the request is queued before it is run, so tens of
 // seconds is the normal case. The screen says what it is doing throughout, so a

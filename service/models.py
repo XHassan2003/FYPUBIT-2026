@@ -6,7 +6,7 @@ data/wardrobe.ts looks like. Python keeps snake_case internally and Pydantic
 translates at the boundary, so neither side has to bend to the other.
 """
 
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -221,3 +221,45 @@ class WardrobeSync(BaseModel):
 
 class ImageUploadResponse(BaseModel):
     url: str
+
+
+class ChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    text: str = Field(min_length=1, max_length=2000)
+
+
+class ChatItem(BaseModel):
+    """A wardrobe piece as the stylist needs it: words only, no photograph."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    id: str = Field(max_length=80)
+    name: str = Field(max_length=80)
+    brand: Optional[str] = Field(default=None, max_length=80)
+    category: str = Field(max_length=40)
+    color_name: str = Field(alias="colorName", max_length=40)
+    occasions: list[str] = Field(default_factory=list, max_length=10)
+    favorite: Optional[bool] = None
+
+
+class ChatSeason(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    name: str = Field(max_length=40)
+    suits: list[str] = Field(default_factory=list, max_length=30)
+
+
+class ChatRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    messages: list[ChatMessage] = Field(min_length=1, max_length=40)
+    wardrobe: list[ChatItem] = Field(default_factory=list, max_length=300)
+    season: Optional[ChatSeason] = None
+    style_tags: list[str] = Field(default_factory=list, alias="styleTags", max_length=30)
+
+
+class ChatResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    reply: str
+    item_ids: list[str] = Field(default_factory=list, alias="itemIds")

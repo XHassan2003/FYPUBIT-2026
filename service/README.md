@@ -41,7 +41,7 @@ cp .env.example .env
 
 | Key | Endpoint(s) | Where from |
 | --- | --- | --- |
-| `GEMINI_API_KEY` | `POST /analyse` — reading a garment from a photo | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
+| `GEMINI_API_KEY` | `POST /analyse` — reading a garment from a photo; `POST /chat` — the stylist chat | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
 | `FAL_KEY` | `POST /try-on` — Nano Banana Pro | [fal.ai/dashboard/keys](https://fal.ai/dashboard/keys) |
 | `DATABASE_URL` | `GET`/`PUT /wardrobe` | Supabase → Settings → Database → Connection string (pooled, `postgresql+psycopg://`) |
 | `CLERK_JWKS_URL` | `GET`/`PUT /wardrobe`, `POST /wardrobe/images` | Clerk dashboard → API Keys → Advanced |
@@ -61,7 +61,7 @@ instead of asking the user to try again. Every other endpoint keeps working;
 none of these seven values are read at import time or at startup, only when a
 request actually needs one (see `db.py`, `auth.py`, `storage.py`), so a
 service missing all five of the wardrobe-sync values still serves `/recommend`
-and `/match`. `/analyse` and `/try-on` also need `CLERK_JWKS_URL` and
+and `/match`. `/analyse`, `/chat` and `/try-on` also need `CLERK_JWKS_URL` and
 `CLERK_ISSUER`, because they only answer a signed-in caller.
 
 To check them without running a model or spending anything:
@@ -155,12 +155,29 @@ common culprit), or you forgot `--host 0.0.0.0`.
 older build of the app will not send it. When it is absent the season term
 abstains and the outfit is chosen on harmony and occasion alone.
 
-**`/analyse` and `/try-on` require sign-in**: `Authorization: Bearer <Clerk
+**`/analyse`, `/chat` and `/try-on` require sign-in**: `Authorization: Bearer <Clerk
 session token>`, checked the same way as the wardrobe endpoints (see
 [Wardrobe sync](#wardrobe-sync)). Each call costs money and the service listens
 to the whole network, so a request without a valid token gets **401** before
 anything is spent. This stops anonymous callers, not someone who creates an
 account in your Clerk app.
+
+`POST /chat` — answers a question about what to wear. The app sends the recent
+conversation and the wardrobe as words (no photographs, no measurements):
+
+```json
+{
+  "messages": [{ "role": "user", "text": "What should I wear to a dawat?" }],
+  "wardrobe": [{ "id": "a1", "name": "White Kurta", "category": "tops", "colorName": "white", "occasions": ["formal"] }],
+  "season": { "name": "True Winter", "suits": ["black", "white"] },
+  "styleTags": ["minimal"]
+}
+```
+
+It returns `{"reply": "...", "itemIds": ["a1"]}`. An id that is not in the
+wardrobe sent is dropped, so the app never shows a piece the person does not
+own. Only the last 12 messages reach the model, nothing is stored here, and
+Gemini is asked not to store it (`store=False`). There is no daily limit on it.
 
 `POST /analyse` — reads a garment from a photograph:
 
@@ -624,7 +641,7 @@ stable. See `db.py`, `db_models.py`.
 pytest
 ```
 
-From this folder, with the dev dependencies installed. 225 tests in under half a
+From this folder, with the dev dependencies installed. 242 tests in under half a
 minute — there is no reason not to run them before pushing.
 `tests/test_wardrobe.py` runs against an in-memory SQLite database, not
 Supabase, so the suite needs no `DATABASE_URL` and spends nothing.
@@ -692,7 +709,8 @@ no log line means the app never reached you.
 ## What is where
 
 ```
-main.py                  FastAPI app, CORS, lifespan, the eight endpoints
+main.py                  FastAPI app, CORS, lifespan, the nine endpoints
+chat.py                  the stylist chat — Gemini, answering from the wardrobe it is sent
 vision.py                garment photo analysis — Gemini, then our own colour snapping
 tryon.py                 virtual try-on — FASHN v1.6, hosted on fal
 errors.py                the three failure types, and reading a status off any provider
