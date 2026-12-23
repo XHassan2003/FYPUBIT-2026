@@ -198,7 +198,7 @@ app/sso-callback.tsx     the Google redirect's landing route — outside both gu
 app/try-on.tsx           Virtual try-on — the five steps, in order
 app/(tabs)/_layout.tsx   tab bar — a floating pill with try-on raised from its middle
 app/(tabs)/index.tsx     Home     — what "/" opens, so the first screen after sign-in: hero, occasion chips, look rail, Colour DNA, stats
-app/(tabs)/wardrobe.tsx  Wardrobe — filters, 2-col masonry, add button, long-press delete
+app/(tabs)/wardrobe.tsx  Wardrobe — filters (with Favourites), Shopping Assistant card, 2-col masonry, add button, long-press delete
 app/(tabs)/tryon.tsx     Try-on   — the raised middle button's landing: hero, the two steps, piece rail, last look
 app/(tabs)/builder.tsx   Looks    — occasion, Style me, the look as a collage, a row per category, Saved looks
 app/(tabs)/profile.tsx   Profile  — magazine cover, stats, most loved, Colour DNA, style signature, fit card

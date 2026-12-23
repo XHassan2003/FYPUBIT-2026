@@ -30,11 +30,15 @@ export const inkAlpha = {
   a25: "rgba(21, 18, 14, 0.25)",
   a35: "rgba(21, 18, 14, 0.35)",
   a40: "rgba(21, 18, 14, 0.40)",
+  a50: "rgba(21, 18, 14, 0.50)",
   a70: "rgba(21, 18, 14, 0.70)",
   a80: "rgba(21, 18, 14, 0.80)",
 };
 
 export const paperAlpha = {
+  a15: "rgba(243, 240, 234, 0.15)",
+  a25: "rgba(243, 240, 234, 0.25)",
+  a35: "rgba(243, 240, 234, 0.35)",
   a40: "rgba(243, 240, 234, 0.40)",
   a50: "rgba(243, 240, 234, 0.50)",
   a60: "rgba(243, 240, 234, 0.60)",
@@ -58,6 +62,10 @@ export const gradients = {
   topShade: ["rgba(21, 18, 14, 0.45)", "rgba(21, 18, 14, 0)"] as const,
   // The backdrop a look is laid out on: a warm light falling from the top.
   studio: ["#5A4636", "#2B231C", colors.ink] as const,
+  // The shopping viewfinder: the light that sweeps the photo, and the ground
+  // under the words while it is being read.
+  scanLine: ["rgba(243, 240, 234, 0)", "rgba(243, 240, 234, 0.25)", "rgba(243, 240, 234, 0)"] as const,
+  captionShade: ["rgba(21, 18, 14, 0)", "rgba(21, 18, 14, 0.80)"] as const,
   welcomeScrim: ["rgba(21, 18, 14, 0)", "rgba(21, 18, 14, 0.75)", colors.ink] as const,
 };
 

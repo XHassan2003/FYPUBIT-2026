@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+import { ReactNode, useState } from "react";
 import { ScrollView, StyleSheet, View, ViewStyle } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { Edge, SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -16,6 +16,8 @@ interface ScreenProps {
   variant?: "tab" | "modal";
   /** Pinned above the scroll view — the sticky bars the web build used. */
   header?: ReactNode;
+  /** Pinned below the scroll view. It pads its own bottom inset. */
+  footer?: ReactNode;
   /** Rendered over the scroll view, e.g. the wardrobe's removal confirmation. */
   overlay?: ReactNode;
   scroll?: boolean;
@@ -28,12 +30,14 @@ export function Screen({
   children,
   variant = "tab",
   header,
+  footer,
   overlay,
   scroll = true,
   contentStyle,
   stickyHeaderIndices,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
+  const [footerHeight, setFooterHeight] = useState(0);
 
   return (
     // Bottom is left to the tab bar (tab screens) or the Stack's sheet (modals).
@@ -54,10 +58,13 @@ export function Screen({
           ) : (
             <View style={[styles.flex, contentStyle]}>{children}</View>
           )}
+          {footer ? (
+            <View onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}>{footer}</View>
+          ) : null}
         </Animated.View>
         {/* Before the overlay, so a confirmation card draws over the button. A
             modal runs to the bottom edge; a tab screen ends at the tab bar. */}
-        <StylistButton bottomInset={variant === "modal" ? insets.bottom : 0} />
+        <StylistButton bottomInset={footer ? footerHeight : variant === "modal" ? insets.bottom : 0} />
         {overlay}
       </View>
     </SafeAreaView>

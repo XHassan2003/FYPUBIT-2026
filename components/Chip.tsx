@@ -6,9 +6,11 @@ interface ChipProps {
   selected?: boolean;
   onPress?: () => void;
   disabled?: boolean;
+  /** Rendered to the left of the label — sized and coloured by the caller. */
+  icon?: React.ReactNode;
 }
 
-export function Chip({ label, selected = false, onPress, disabled }: ChipProps) {
+export function Chip({ label, selected = false, onPress, disabled, icon }: ChipProps) {
   return (
     <Pressable
       onPress={onPress}
@@ -22,6 +24,7 @@ export function Chip({ label, selected = false, onPress, disabled }: ChipProps) 
         disabled && styles.disabled,
       ]}
     >
+      {icon}
       <Text style={[type.caps, selected ? styles.selectedLabel : styles.unselectedLabel]} numberOfLines={1}>
         {label}
       </Text>
@@ -31,6 +34,9 @@ export function Chip({ label, selected = false, onPress, disabled }: ChipProps) 
 
 const styles = StyleSheet.create({
   chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
     borderWidth: 1,

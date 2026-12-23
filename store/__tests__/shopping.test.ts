@@ -31,7 +31,10 @@ it("says buy when the colour suits and it goes with what is owned", () => {
 it("only counts pieces that are worn with it", () => {
   const otherShirt = own("t1", "tops", "#15120E", "Black");
 
-  expect(judgePurchase(whiteShirt, [otherShirt, BLACK_TROUSERS], good).goesWith).toEqual([BLACK_TROUSERS]);
+  const result = judgePurchase(whiteShirt, [otherShirt, BLACK_TROUSERS], good);
+
+  expect(result.goesWith).toEqual([BLACK_TROUSERS]);
+  expect(result.partners).toBe(1);
 });
 
 it("says think twice when one of the same kind and colour is owned", () => {

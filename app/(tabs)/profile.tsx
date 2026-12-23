@@ -185,7 +185,11 @@ export default function ProfileScreen() {
         {stats.map(({ label, value, to }, index) => (
           <Pressable
             key={label}
-            onPress={() => router.push(to)}
+            onPress={() =>
+              label === "Loved"
+                ? router.push({ pathname: "/wardrobe", params: { favourites: String(Date.now()) } })
+                : router.push(to)
+            }
             accessibilityRole="button"
             accessibilityLabel={`${value} ${label}`}
             style={({ pressed }) => [styles.stat, index > 0 && styles.statDivided, pressed && styles.statPressed]}

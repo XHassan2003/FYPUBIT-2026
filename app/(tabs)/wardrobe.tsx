@@ -1,5 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { Image } from "expo-image";
+import { router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Chip } from "@/components/Chip";
@@ -7,11 +8,12 @@ import { EmptyState } from "@/components/EmptyState";
 import { ItemSheet } from "@/components/ItemSheet";
 import { ItemTile } from "@/components/ItemTile";
 import { Screen } from "@/components/Screen";
-import { colors, gutter, inkAlpha, paperAlpha, shadow, spacing, type } from "@/constants/theme";
+import { colors, fonts, gutter, inkAlpha, paperAlpha, shadow, spacing, type } from "@/constants/theme";
 import { CATEGORIES, Category, WardrobeItem } from "@/data/wardrobe";
 import { useWardrobe } from "@/store/useWardrobe";
 
 const EMPTY_IMAGE = require("@/assets/images/editorial/wardrobe-empty.jpg");
+const SHOP_IMAGE = require("@/assets/images/editorial/shop-sample.jpg");
 
 // width ÷ height per tile position. Cycling through uneven ratios is what stops
 // the two columns from lining up into a plain grid.
@@ -21,14 +23,23 @@ export default function WardrobeScreen() {
   const items = useWardrobe((state) => state.items);
   const removeItem = useWardrobe((state) => state.removeItem);
 
-  const [filter, setFilter] = useState<Category | "all">("all");
+  const [filter, setFilter] = useState<Category | "all" | "favourites">("all");
   const [activeItem, setActiveItem] = useState<WardrobeItem | null>(null);
   const [pendingRemoval, setPendingRemoval] = useState<WardrobeItem | null>(null);
 
-  const filtered = useMemo(
-    () => (filter === "all" ? items : items.filter((item) => item.category === filter)),
-    [items, filter]
-  );
+  // Profile's "Loved" count opens straight onto the favourites. The value is
+  // only there to differ each time, so a second visit is noticed too.
+  const { favourites } = useLocalSearchParams<{ favourites?: string }>();
+  const [opened, setOpened] = useState<string>();
+  if (favourites && favourites !== opened) {
+    setOpened(favourites);
+    setFilter("favourites");
+  }
+
+  const filtered = useMemo(() => {
+    if (filter === "all") return items;
+    return items.filter((item) => (filter === "favourites" ? item.favorite : item.category === filter));
+  }, [items, filter]);
 
   // Alternate down the list so each column stays roughly the same height.
   const columns = useMemo(() => {
@@ -101,20 +112,38 @@ export default function WardrobeScreen() {
         <Pressable
           onPress={() => router.push("/shop")}
           accessibilityRole="button"
+          accessibilityLabel="Should I buy this? Scan an item before you buy it"
           style={({ pressed }) => [styles.shopCard, pressed && styles.pressed]}
         >
-          <Ionicons name="bag-handle-outline" size={22} color={colors.paper} />
           <View style={styles.shopText}>
-            <Text style={[type.h4, styles.onDark]}>Should I buy this?</Text>
-            <Text style={[type.small, styles.shopBody]}>Check an item before you buy it.</Text>
+            <View style={styles.shopEyebrow}>
+              <Ionicons name="bag-handle-outline" size={12} color={paperAlpha.a50} />
+              <Text style={[type.caps, styles.shopEyebrowLabel]}>Shopping assistant</Text>
+            </View>
+            <Text style={styles.shopTitle}>
+              Should I <Text style={styles.shopItalic}>buy this?</Text>
+            </Text>
+            <View style={styles.shopEyebrow}>
+              <Text style={[type.small, styles.shopBody]}>Scan an item before you buy it</Text>
+              <Ionicons name="arrow-forward" size={12} color={paperAlpha.a70} />
+            </View>
           </View>
-          <Ionicons name="arrow-forward" size={15} color={colors.paper} />
+          <View style={styles.shopPicture}>
+            <Image source={SHOP_IMAGE} style={styles.shopImage} contentFit="cover" />
+            <View pointerEvents="none" style={styles.shopFrame} />
+          </View>
         </Pressable>
       </View>
 
       <View style={styles.filterBar}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
           <Chip label="All" selected={filter === "all"} onPress={() => setFilter("all")} />
+          <Chip
+            label="Favourites"
+            selected={filter === "favourites"}
+            onPress={() => setFilter("favourites")}
+            icon={<Ionicons name="heart" size={11} color={filter === "favourites" ? colors.paper : colors.ember} />}
+          />
           {CATEGORIES.map((category) => (
             <Chip
               key={category}
@@ -127,7 +156,16 @@ export default function WardrobeScreen() {
         <View style={styles.filterRule} />
       </View>
 
-      {filtered.length === 0 ? (
+      {filtered.length === 0 && filter === "favourites" ? (
+        <EmptyState
+          style={styles.empty}
+          image={EMPTY_IMAGE}
+          title="No favourites yet"
+          message="Tap the heart on a piece and it will be kept here."
+          actionLabel="Show all pieces"
+          onAction={() => setFilter("all")}
+        />
+      ) : filtered.length === 0 ? (
         <EmptyState
           style={styles.empty}
           image={EMPTY_IMAGE}
@@ -166,16 +204,21 @@ const styles = StyleSheet.create({
 
   shopCard: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.lg,
+    height: 104,
     marginHorizontal: gutter,
     marginBottom: spacing.sm,
-    padding: spacing.lg,
+    overflow: "hidden",
     backgroundColor: colors.ink,
   },
-  shopText: { flex: 1 },
-  onDark: { color: colors.paper },
-  shopBody: { marginTop: spacing.xs, color: colors.paper, opacity: 0.65 },
+  shopText: { flex: 1, justifyContent: "center", gap: 6, paddingLeft: 20, paddingRight: spacing.md },
+  shopEyebrow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  shopEyebrowLabel: { fontSize: 9.5, color: paperAlpha.a50 },
+  shopTitle: { ...type.h3, fontSize: 22, lineHeight: 26, color: colors.paper },
+  shopItalic: { fontFamily: fonts.displayItalic },
+  shopBody: { fontSize: 11, color: paperAlpha.a70 },
+  shopPicture: { width: 96 },
+  shopImage: { width: "100%", height: "100%", opacity: 0.9 },
+  shopFrame: { position: "absolute", top: 10, right: 10, bottom: 10, left: 10, borderWidth: 1, borderColor: paperAlpha.a50 },
 
   filterBar: { backgroundColor: paperAlpha.a95 },
   filterRow: { flexDirection: "row", gap: spacing.sm, paddingHorizontal: gutter, paddingVertical: spacing.md },

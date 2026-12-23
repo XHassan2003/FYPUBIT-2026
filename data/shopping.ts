@@ -39,6 +39,8 @@ export interface Judgement {
   reasons: Reason[];
   /** Owned pieces it can be worn with, best colour pairing first. */
   goesWith: WardrobeItem[];
+  /** How many owned pieces are of a kind it is worn with. */
+  partners: number;
   /** Owned pieces of the same kind and colour. */
   similar: WardrobeItem[];
 }
@@ -96,5 +98,5 @@ export function judgePurchase(
   else if (concerns === 1) verdict = "think";
   else verdict = fit?.isMatch || goesWith.length >= VERSATILE ? "buy" : "think";
 
-  return { verdict, reasons, goesWith, similar };
+  return { verdict, reasons, goesWith, partners: partners.length, similar };
 }
