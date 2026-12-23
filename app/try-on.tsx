@@ -64,6 +64,7 @@ export default function TryOnScreen() {
   const photo = useTryOn((state) => state.photo);
   const photoConcern = useTryOn((state) => state.photoConcern);
   const itemIds = useTryOn((state) => state.itemIds);
+  const candidate = useTryOn((state) => state.candidate);
   const result = useTryOn((state) => state.result);
   const error = useTryOn((state) => state.error);
   const clearError = useTryOn((state) => state.clearError);
@@ -99,7 +100,10 @@ export default function TryOnScreen() {
 
   // Only pieces the model can actually wear: it works from images, so a
   // silhouette tells it nothing. See `canTryOn`.
-  const wearable = useMemo(() => wardrobe.filter(canTryOn), [wardrobe]);
+  const wearable = useMemo(
+    () => (candidate ? [candidate, ...wardrobe] : wardrobe).filter(canTryOn),
+    [candidate, wardrobe]
+  );
   const filtered = useMemo(
     () => (filter === "all" ? wearable : wearable.filter((piece) => piece.category === filter)),
     [wearable, filter]
@@ -146,6 +150,11 @@ export default function TryOnScreen() {
 
   const onSave = async () => {
     if (!result || saved || selected.length === 0) return;
+    // A saved look is a list of owned pieces; this one is still in the shop.
+    if (selected.some((piece) => piece.id === candidate?.id)) {
+      setToast("Not in your wardrobe yet. Use To photos to keep it");
+      return;
+    }
     // Marked first, so a second tap during the copy cannot save it twice.
     setSaved(true);
     const occasion = (params.occasion as Occasion) ?? selected[0].occasions[0] ?? "casual";

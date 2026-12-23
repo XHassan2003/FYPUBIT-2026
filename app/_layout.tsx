@@ -69,6 +69,7 @@ function RootNavigator() {
         <Stack.Screen name="color-quiz" options={{ presentation: "modal" }} />
         <Stack.Screen name="saved-looks" options={{ presentation: "modal" }} />
         <Stack.Screen name="measurements" options={{ presentation: "modal" }} />
+        <Stack.Screen name="shop" options={{ presentation: "modal" }} />
         {/* A sheet over whatever you were on; it draws and animates itself. */}
         <Stack.Screen
           name="chat"

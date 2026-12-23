@@ -1,7 +1,7 @@
 # AI Personal Stylist
 
 Two halves. A React Native app — five tabs (Home, Wardrobe, Try-on, Looks,
-Profile), four modals (Add Piece, Colour Quiz, Saved Looks, Measurements), the stylist chat sheet and
+Profile), five modals (Add Piece, Colour Quiz, Saved Looks, Measurements, Shopping Assistant), the stylist chat sheet and
 the virtual try-on flow, all reading from one shared store, behind Clerk sign-in
 with email or Google. And a Python
 service behind it at nine endpoints: it reads a garment out of a photograph,
@@ -157,7 +157,7 @@ npm test
 ```
 
 `npm test` is Jest, through the `jest-expo` preset so React Native and Expo
-modules resolve the way they do on a device. Seven suites:
+modules resolve the way they do on a device. Nine suites:
 `store/__tests__/useTryOn.test.ts` covers the photo check on step three of the
 try-on flow; `store/__tests__/tryOnSession.test.ts` covers a try-on being
 cleared when the account changes; `store/__tests__/useWardrobe.test.ts` covers
@@ -167,7 +167,8 @@ degrading to a fallback rather than throwing when the service or Supabase is
 unreachable; `store/__tests__/wardrobeAccounts.test.ts` covers accounts,
 offline changes and uploads against a fake server; `store/__tests__/shuffleOutfit.test.ts`
 covers a random look never mixing a one-piece with separates; `store/__tests__/harmony.test.ts`
-holds the app's colour score to the service's numbers. Most are logic sitting in front of a paid API call or a
+holds the app's colour score to the service's numbers; `store/__tests__/shopping.test.ts` covers what
+counts for and against a purchase. Most are logic sitting in front of a paid API call or a
 network round trip, and exactly the kind of thing that breaks quietly. The
 Python service has its own suite; see
 [service/README.md](service/README.md#tests).
@@ -206,6 +207,7 @@ app/color-quiz.tsx       Colour Quiz modal — four questions, seasonal palette 
 app/saved-looks.tsx      Saved Looks modal — every saved look, try it on again or delete it
 app/measurements.tsx     Measurements modal — edit height, chest, waist, hips, shoe size
 app/chat.tsx             Stylist chat sheet — slides up over any screen, drag down to close
+app/shop.tsx             Shopping Assistant modal — photograph an item in a shop, get advice
 
 constants/theme.ts       colours, type scale, spacing — the ONLY place for hexes
 constants/api.ts         the recommendation service's address and timeout
@@ -213,6 +215,7 @@ constants/auth.ts        the Clerk key, and Clerk errors turned into readable te
 data/wardrobe.ts         Category/Occasion/WardrobeItem, try-on body-slot rules, colour-pairing table
 data/myWardrobe.ts       placeholder for the bulk-import tool's output — not currently wired in
 data/colorSeasons.ts     four seasonal palettes, the quiz questions, computeSeason()
+data/shopping.ts         the buy / think twice / skip rules behind the Shopping Assistant
 store/useWardrobe.ts     zustand + persist — items, outfits, profile, suggestOutfit(), matchItemToProfile()
 store/useTryOn.ts        the try-on in progress — shared by Home and the flow, not persisted
 store/useChat.ts         the conversation with the stylist, not persisted
@@ -227,6 +230,7 @@ store/__tests__/useChat.test.ts  what the chat sends, retry, and no carry-over b
 store/__tests__/useWardrobe.test.ts  the migrations for old seed ids and made-up profile values
 store/__tests__/wardrobeSync.test.ts  pull/push degrading to a fallback rather than throwing
 store/__tests__/wardrobeAccounts.test.ts  accounts, offline changes and uploads never lose or mix data
+store/__tests__/shopping.test.ts  what counts for and against a purchase
 jest.setup.js            stands in for the native modules Jest has no device for
 hooks/useDisplayName.ts  Clerk's name for the Style greeting and the Profile heading
 hooks/useGarmentAnalysis.ts  pick, resize and read a garment photo
@@ -524,7 +528,14 @@ caller: they need `CLERK_JWKS_URL` and `CLERK_ISSUER`, but not the database.
 
 Done:
 
-- The five tabs, four modals, the stylist chat and the try-on flow, wired to the shared store
+- The five tabs, five modals, the stylist chat and the try-on flow, wired to the shared store
+- **A Shopping Assistant.** "Should I buy this?" at the top of Wardrobe takes a photo of an item
+  in a shop and says whether the colour suits your season, which of your pieces it
+  goes with, and whether you already own one of the same kind and colour, then
+  gives a verdict. Gemini only reads the photo; the advice is calculated
+  (`data/shopping.ts`, `/match`). You can try the item on before buying, or add it
+  to the wardrobe after. Checked in a browser with stand-in service replies; not
+  yet tried on a phone.
 - **A stylist you can ask.** A round bubble floats on every signed-in screen
   (tabs, modals and try-on), can be dragged to either side, and opens a chat sheet
   that answers from your own wardrobe and colour season, in English or Roman Urdu,
@@ -597,7 +608,7 @@ Done:
   bucket both live on Supabase's infrastructure, not this laptop, so the
   account's wardrobe and photos persist independent of whether this machine
   is even on. (The API layer that reads and writes them is a separate
-  question — see "Left".) Wired and covered by both test suites (242 passing
+  question — see "Left".) Wired and covered by both test suites (248 passing
   in `service/`, 57 in the app), and **verified end to end on a physical
   device in Expo Go**: signed in,
   added a garment with its own photo, and watched both the item and the
@@ -739,6 +750,10 @@ not rechecked since the move to 58.
 
 ## Known gaps (say these out loud in the demo)
 
+- **The Shopping Assistant judges type and colour only.** Not fit, fabric,
+  pattern or price, and colours are first rounded to the wardrobe's swatches. A
+  wrong reading can be corrected by tapping. It works from your own photo; it
+  does not search shops or websites.
 - **The stylist chat can be wrong, and is not saved.** It is a language model
   answering from a list of names, colours and occasions, not from the photos.
   It has no daily limit of its own and shares the Gemini quota with photo

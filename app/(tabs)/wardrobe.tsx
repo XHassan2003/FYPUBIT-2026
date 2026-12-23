@@ -82,18 +82,33 @@ export default function WardrobeScreen() {
         </>
       }
     >
-      <View style={styles.header}>
-        <View>
-          <Text style={[type.eyebrow, styles.ash]}>{items.length} pieces</Text>
-          <Text style={[type.h1, styles.title]}>Wardrobe</Text>
+      <View>
+        <View style={styles.header}>
+          <View>
+            <Text style={[type.eyebrow, styles.ash]}>{items.length} pieces</Text>
+            <Text style={[type.h1, styles.title]}>Wardrobe</Text>
+          </View>
+          <Pressable
+            onPress={() => router.push("/add-item")}
+            accessibilityRole="button"
+            accessibilityLabel="Add a piece"
+            style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
+          >
+            <Ionicons name="add" size={20} color={colors.paper} />
+          </Pressable>
         </View>
+
         <Pressable
-          onPress={() => router.push("/add-item")}
+          onPress={() => router.push("/shop")}
           accessibilityRole="button"
-          accessibilityLabel="Add a piece"
-          style={({ pressed }) => [styles.addButton, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.shopCard, pressed && styles.pressed]}
         >
-          <Ionicons name="add" size={20} color={colors.paper} />
+          <Ionicons name="bag-handle-outline" size={22} color={colors.paper} />
+          <View style={styles.shopText}>
+            <Text style={[type.h4, styles.onDark]}>Should I buy this?</Text>
+            <Text style={[type.small, styles.shopBody]}>Check an item before you buy it.</Text>
+          </View>
+          <Ionicons name="arrow-forward" size={15} color={colors.paper} />
         </Pressable>
       </View>
 
@@ -148,6 +163,19 @@ const styles = StyleSheet.create({
   title: { marginTop: 10 },
   addButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center", backgroundColor: colors.ink },
   pressed: { opacity: 0.85 },
+
+  shopCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.lg,
+    marginHorizontal: gutter,
+    marginBottom: spacing.sm,
+    padding: spacing.lg,
+    backgroundColor: colors.ink,
+  },
+  shopText: { flex: 1 },
+  onDark: { color: colors.paper },
+  shopBody: { marginTop: spacing.xs, color: colors.paper, opacity: 0.65 },
 
   filterBar: { backgroundColor: paperAlpha.a95 },
   filterRow: { flexDirection: "row", gap: spacing.sm, paddingHorizontal: gutter, paddingVertical: spacing.md },

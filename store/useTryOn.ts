@@ -222,6 +222,8 @@ interface TryOnState {
    * halves agree on what an outfit is.
    */
   itemIds: string[];
+  /** A piece from the shopping assistant: not owned, but it can be tried on. */
+  candidate?: WardrobeItem;
   result?: string;
   /** What `result` actually is, for naming and sharing it. */
   resultMimeType: string;
@@ -241,6 +243,8 @@ interface TryOnState {
    * cannot wear is dropped, and two pieces for one part of the body keep the last.
    */
   wear: (pieces: WardrobeItem[]) => void;
+  /** Start from one piece that is not in the wardrobe. */
+  tryCandidate: (piece: WardrobeItem) => void;
   /** Forget everything, for when the account changes. */
   reset: () => void;
   useSamplePhoto: () => void;
@@ -309,13 +313,18 @@ export const useTryOn = create<TryOnState>()((set, get) => {
     set({ itemIds: toggleInOutfit(selected, item).map((piece) => piece.id) }),
   clearItems: () => set({ itemIds: [] }),
   wear: (pieces) =>
-    set({ itemIds: pieces.filter(canTryOn).reduce(toggleInOutfit, [] as WardrobeItem[]).map((piece) => piece.id) }),
+    set({
+      candidate: undefined,
+      itemIds: pieces.filter(canTryOn).reduce(toggleInOutfit, [] as WardrobeItem[]).map((piece) => piece.id),
+    }),
+  tryCandidate: (piece) => set({ candidate: piece, itemIds: canTryOn(piece) ? [piece.id] : [] }),
   reset: () => {
     session += 1;
     set({
       photo: undefined,
       photoConcern: undefined,
       itemIds: [],
+      candidate: undefined,
       result: undefined,
       resultMimeType: "image/png",
       status: "idle",
