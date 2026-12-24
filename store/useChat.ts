@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { API_BASE_URL, CHAT_TIMEOUT_MS } from "@/constants/api";
 import { COLOR_SEASONS } from "@/data/colorSeasons";
+import { isOwned } from "@/data/wardrobe";
 import { authHeaders } from "./authToken";
 import { useWardrobe } from "./useWardrobe";
 
@@ -67,7 +68,7 @@ async function ask(messages: ChatMessage[]): Promise<{ reply: string; itemIds: s
   const headers = { "Content-Type": "application/json", ...(await authHeaders()) };
   const body = JSON.stringify({
     messages: messages.slice(-HISTORY).map(({ role, text }) => ({ role, text })),
-    wardrobe: items.slice(0, MAX_PIECES).map((item) => ({
+    wardrobe: items.filter(isOwned).slice(0, MAX_PIECES).map((item) => ({
       id: item.id,
       name: clip(item.name),
       brand: item.brand ? clip(item.brand) : undefined,

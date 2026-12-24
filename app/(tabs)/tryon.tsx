@@ -6,8 +6,10 @@ import { useMemo } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { GarmentThumb } from "@/components/GarmentThumb";
+import { PhotoCard } from "@/components/PhotoCard";
 import { Screen } from "@/components/Screen";
 import { colors, gutter, inkAlpha, paperAlpha, spacing, type } from "@/constants/theme";
+import { BRANDS } from "@/data/brands";
 import { canTryOn, WardrobeItem } from "@/data/wardrobe";
 import { useDisplayName } from "@/hooks/useDisplayName";
 import { useTryOn } from "@/store/useTryOn";
@@ -25,6 +27,8 @@ import { HangerIcon } from "@/components/HangerIcon";
  * than as subject.
  */
 const HERO = require("@/assets/images/editorial/home-hero.jpg");
+
+const EXPLORE_IMAGE = require("@/assets/images/editorial/explore-hero.jpg");
 
 /** How many pieces the rail offers before it stops being a glance. */
 const RAIL_LENGTH = 12;
@@ -109,9 +113,23 @@ export default function TryOnScreen() {
               <Ionicons name="arrow-forward" size={14} color={colors.ink} />
             </Pressable>
 
-            <Pressable onPress={() => router.push("/wardrobe")} style={styles.heroLink} hitSlop={6}>
-              <Text style={styles.heroLinkLabel}>Explore my wardrobe</Text>
-            </Pressable>
+            <View style={styles.heroLinks}>
+              <Pressable
+                onPress={() => router.push("/wardrobe")}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.heroLink, pressed && styles.pressed]}
+              >
+                <Text style={styles.heroLinkLabel}>My wardrobe</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => router.push("/explore")}
+                accessibilityRole="button"
+                style={({ pressed }) => [styles.heroLink, pressed && styles.pressed]}
+              >
+                <Ionicons name="compass-outline" size={14} color={colors.paper} />
+                <Text style={styles.heroLinkLabel}>Explore brands</Text>
+              </Pressable>
+            </View>
           </Animated.View>
         </View>
       </View>
@@ -168,22 +186,27 @@ export default function TryOnScreen() {
           <Text style={styles.stepIndex}>02</Text>
           <View style={styles.stepBody}>
             <Text style={type.h3}>Your look</Text>
-            <Text style={[type.body, styles.stepBlurb]}>Pick a piece from your wardrobe.</Text>
+            <Text style={[type.body, styles.stepBlurb]}>Pick a piece from your wardrobe, or find one at a brand.</Text>
           </View>
         </View>
       </View>
 
-      {rail.length === 0 ? (
-        <Text style={[type.body, styles.railEmpty]}>
-          Nothing to try on yet — add a piece from Wardrobe to get started.
-        </Text>
-      ) : (
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.rail}
         style={styles.railScroll}
       >
+        <PhotoCard
+          image={EXPLORE_IMAGE}
+          focus={{ left: "75%" }}
+          title="Explore"
+          note={`${BRANDS.length} brands`}
+          compact
+          label="Explore brands and try their clothes on"
+          onPress={() => router.push("/explore")}
+          style={styles.railExplore}
+        />
         {rail.map((option) => {
           const isPicked = selected.some((piece) => piece.id === option.id);
           return (
@@ -214,7 +237,6 @@ export default function TryOnScreen() {
           );
         })}
       </ScrollView>
-      )}
 
       <View style={styles.cta}>
         <Pressable
@@ -305,14 +327,23 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     color: colors.ink,
   },
-  heroLink: { marginTop: spacing.lg, alignSelf: "center" },
+  heroLinks: { flexDirection: "row", gap: 10, marginTop: 10 },
+  heroLink: {
+    flex: 1,
+    height: 46,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderColor: paperAlpha.a35,
+  },
   heroLinkLabel: {
     fontFamily: type.caps.fontFamily,
     fontSize: 10,
-    letterSpacing: 2,
+    letterSpacing: 1.4,
     textTransform: "uppercase",
-    color: paperAlpha.a60,
-    textDecorationLine: "underline",
+    color: colors.paper,
   },
 
   steps: { paddingHorizontal: gutter, paddingTop: 44 },
@@ -371,8 +402,9 @@ const styles = StyleSheet.create({
 
   railScroll: { marginTop: spacing.xl },
   rail: { flexDirection: "row", gap: spacing.md, paddingHorizontal: gutter, paddingBottom: spacing.sm },
-  railEmpty: { marginTop: spacing.xl, paddingHorizontal: gutter },
   railItem: { width: 112 },
+  // The size of a piece's photo, ring included, so the row lines up.
+  railExplore: { width: 112, height: 150, marginVertical: 3 },
   railRing: { borderWidth: 1, borderColor: "transparent", padding: 2 },
   railRingOn: { borderColor: colors.ink },
   railThumbWrap: { aspectRatio: 3 / 4, width: "100%", backgroundColor: colors.sand, overflow: "hidden" },

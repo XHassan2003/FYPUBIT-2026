@@ -23,6 +23,10 @@ class WardrobeItem(BaseModel):
     occasions: list[str]
     image: Optional[str] = None
     favorite: Optional[bool] = None
+    # A piece saved from a brand's website: its page, and whether it is only
+    # wanted. Declared so that a sync does not drop them.
+    link: Optional[str] = None
+    wanted: Optional[bool] = None
 
 
 class SeasonPayload(BaseModel):

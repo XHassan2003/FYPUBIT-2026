@@ -10,7 +10,9 @@ import Animated, {
 } from "react-native-reanimated";
 import { colors, gutter, inkAlpha, spacing, type } from "@/constants/theme";
 import { COLOR_SEASONS } from "@/data/colorSeasons";
-import { WardrobeItem } from "@/data/wardrobe";
+import { brandFor } from "@/data/brands";
+import { canTryOn, WardrobeItem } from "@/data/wardrobe";
+import { useTryOn } from "@/store/useTryOn";
 import { MatchResult, useWardrobe } from "@/store/useWardrobe";
 import { Button } from "./Button";
 import { GarmentThumb } from "./GarmentThumb";
@@ -26,6 +28,8 @@ export function ItemSheet({ item, onClose }: ItemSheetProps) {
   const profile = useWardrobe((state) => state.profile);
   const matchItemToProfile = useWardrobe((state) => state.matchItemToProfile);
   const removeItem = useWardrobe((state) => state.removeItem);
+  const markBought = useWardrobe((state) => state.markBought);
+  const wear = useTryOn((state) => state.wear);
 
   const [result, setResult] = useState<MatchResult | null>(null);
   const [checking, setChecking] = useState(false);
@@ -83,6 +87,45 @@ export function ItemSheet({ item, onClose }: ItemSheetProps) {
               </View>
             </View>
           </View>
+
+          {item.wanted ? (
+            <View style={styles.wanted}>
+              <Text style={type.body}>Saved from the shop. It joins your styling once you have bought it.</Text>
+              {canTryOn(item) ? (
+                <Button
+                  label="Try it on me"
+                  icon={<HangerIcon size={14} color={colors.paper} />}
+                  onPress={() => {
+                    wear([item]);
+                    onClose();
+                    router.push({ pathname: "/try-on", params: { step: "confirm" } });
+                  }}
+                />
+              ) : null}
+              <Button
+                label="I bought it"
+                variant="secondary"
+                onPress={() => {
+                  markBought(item.id);
+                  onClose();
+                }}
+              />
+            </View>
+          ) : null}
+
+          {item.link && brandFor(item.link) ? (
+            <Pressable
+              onPress={() => {
+                onClose();
+                router.push({ pathname: "/explore", params: { url: item.link! } });
+              }}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.shopLink, pressed && styles.pressed]}
+            >
+              <Text style={type.caps}>See it at {brandFor(item.link)!.name}</Text>
+              <Ionicons name="arrow-forward" size={13} color={colors.ink} />
+            </Pressable>
+          ) : null}
 
           <View style={styles.rule} />
 
@@ -224,6 +267,9 @@ const styles = StyleSheet.create({
   tagRow: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: spacing.md },
   tag: { borderWidth: 1, borderColor: inkAlpha.a12, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
   tagLabel: { fontSize: 9, letterSpacing: 1.6, color: colors.smoke },
+
+  wanted: { gap: spacing.md, marginTop: spacing.xl },
+  shopLink: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.xl },
 
   rule: { height: 1, backgroundColor: inkAlpha.a10, marginTop: spacing.xxl },
   section: { marginTop: spacing.xl },

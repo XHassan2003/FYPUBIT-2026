@@ -84,6 +84,15 @@ def test_put_then_get_round_trips():
     assert body["profile"]["name"] == "Hassan"
 
 
+def test_a_piece_saved_from_a_brand_keeps_its_link():
+    headers = {"X-Test-User": "user_brand"}
+    piece = {**WARDROBE["items"][0], "link": "https://pk.khaadi.com/kurta.html", "wanted": True}
+    client.put("/wardrobe", json={**WARDROBE, "items": [piece]}, headers=headers)
+
+    saved = client.get("/wardrobe", headers=headers).json()["items"][0]
+    assert (saved["link"], saved["wanted"]) == (piece["link"], True)
+
+
 def test_put_again_replaces_rather_than_appends():
     headers = {"X-Test-User": "user_replace"}
     client.put("/wardrobe", json=WARDROBE, headers=headers)

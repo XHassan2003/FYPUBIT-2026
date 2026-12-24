@@ -19,7 +19,14 @@ export interface WardrobeItem {
   occasions: Occasion[];
   image?: string;
   favorite?: boolean;
+  /** The product's page, for a piece saved from a brand in Explore. */
+  link?: string;
+  /** Saved from a brand but not bought: it can be tried on, not styled with. */
+  wanted?: boolean;
 }
+
+/** Styling, the chat and the shopping check work only from what is really there. */
+export const isOwned = (item: WardrobeItem) => !item.wanted;
 
 export const CATEGORIES: Category[] = [
   "tops",

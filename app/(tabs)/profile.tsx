@@ -14,6 +14,7 @@ import { SectionHeader } from "@/components/SectionHeader";
 import { Toggle } from "@/components/Toggle";
 import { colors, fonts, gradients, gutter, inkAlpha, paperAlpha, spacing, type } from "@/constants/theme";
 import { COLOR_SEASONS } from "@/data/colorSeasons";
+import { isOwned } from "@/data/wardrobe";
 import { useDisplayName } from "@/hooks/useDisplayName";
 import { useWardrobe } from "@/store/useWardrobe";
 
@@ -122,7 +123,7 @@ export default function ProfileScreen() {
     });
 
   const stats = [
-    { label: "Pieces", value: items.length, to: "/wardrobe" as const },
+    { label: "Pieces", value: items.filter(isOwned).length, to: "/wardrobe" as const },
     { label: "Looks", value: outfits.length, to: "/saved-looks" as const },
     { label: "Loved", value: loved.length, to: "/wardrobe" as const },
   ];

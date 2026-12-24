@@ -70,6 +70,8 @@ function RootNavigator() {
         <Stack.Screen name="saved-looks" options={{ presentation: "modal" }} />
         <Stack.Screen name="measurements" options={{ presentation: "modal" }} />
         <Stack.Screen name="shop" options={{ presentation: "modal" }} />
+        {/* Full screen: a sheet that closes on a downward drag would fight the page. */}
+        <Stack.Screen name="explore" options={{ presentation: "fullScreenModal" }} />
         {/* A sheet over whatever you were on; it draws and animates itself. */}
         <Stack.Screen
           name="chat"

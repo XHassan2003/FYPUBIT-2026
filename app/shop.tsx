@@ -4,7 +4,7 @@ import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Image as RNImage, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, {
   Easing,
@@ -24,7 +24,7 @@ import { colors, fonts, gradients, gutter, inkAlpha, paperAlpha, spacing, type }
 import { COLOR_SEASONS } from "@/data/colorSeasons";
 import { judgePurchase, Reason, SeasonFit, Verdict } from "@/data/shopping";
 import { SWATCHES } from "@/data/swatches";
-import { CATEGORIES, Category, Occasion, WardrobeItem } from "@/data/wardrobe";
+import { CATEGORIES, Category, isOwned, Occasion, WardrobeItem } from "@/data/wardrobe";
 import { useGarmentAnalysis } from "@/hooks/useGarmentAnalysis";
 import { useTryOn } from "@/store/useTryOn";
 import { useWardrobe } from "@/store/useWardrobe";
@@ -141,7 +141,8 @@ function RailTitle({ plain, italic, count }: { plain: string; italic: string; co
 }
 
 export default function ShopScreen() {
-  const items = useWardrobe((state) => state.items);
+  const saved = useWardrobe((state) => state.items);
+  const items = useMemo(() => saved.filter(isOwned), [saved]);
   const profile = useWardrobe((state) => state.profile);
   const addItem = useWardrobe((state) => state.addItem);
   const matchItemToProfile = useWardrobe((state) => state.matchItemToProfile);

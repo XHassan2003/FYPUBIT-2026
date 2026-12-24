@@ -1,8 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
-import { router } from "expo-router";
-import { useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
@@ -11,6 +11,7 @@ import { PhotoAnalysis } from "@/components/PhotoAnalysis";
 import { Screen } from "@/components/Screen";
 import { SectionHeader } from "@/components/SectionHeader";
 import { colors, fonts, gutter, inkAlpha, paperAlpha, spacing, type } from "@/constants/theme";
+import { brandFor } from "@/data/brands";
 import { CATEGORIES, Category, OCCASIONS, Occasion } from "@/data/wardrobe";
 import { SWATCHES } from "@/data/swatches";
 import { useGarmentAnalysis } from "@/hooks/useGarmentAnalysis";
@@ -20,12 +21,17 @@ export default function AddItemScreen() {
   const addItem = useWardrobe((state) => state.addItem);
   const { analyse, analysing, error: analysisError, clearError } = useGarmentAnalysis();
 
-  const [name, setName] = useState("");
-  const [brand, setBrand] = useState("");
+  // Explore hands over a product to check before it is saved. A link from outside
+  // the app can open this screen too, so only a listed brand's product counts.
+  const params = useLocalSearchParams<{ image?: string; name?: string; brand?: string; link?: string }>();
+  const product = brandFor(params.link) && params.image?.startsWith("https://") ? params : {};
+
+  const [name, setName] = useState(product.name ?? "");
+  const [brand, setBrand] = useState(product.brand ?? "");
   const [category, setCategory] = useState<Category>("tops");
   const [swatch, setSwatch] = useState(SWATCHES[0]);
   const [occasions, setOccasions] = useState<Occasion[]>([]);
-  const [image, setImage] = useState<string | undefined>();
+  const [image, setImage] = useState<string | undefined>(product.image);
   const [analysis, setAnalysis] = useState<GarmentAnalysis | null>(null);
 
   const canSubmit = name.trim().length > 0 && occasions.length > 0;
@@ -60,6 +66,21 @@ export default function AddItemScreen() {
     applyAnalysis(found);
   };
 
+  useEffect(() => {
+    if (!product.image) return;
+    let current = true;
+    void analyse(product.image).then((found) => {
+      if (!current || !found) return;
+      setAnalysis(found);
+      applyAnalysis(found);
+    });
+    return () => {
+      current = false;
+    };
+    // Once, for the photo it opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const pickImage = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) return;
@@ -88,6 +109,8 @@ export default function AddItemScreen() {
       colorName: swatch.name,
       occasions,
       image,
+      link: product.link,
+      wanted: product.link ? true : undefined,
     });
     router.back();
   };
@@ -97,7 +120,7 @@ export default function AddItemScreen() {
       variant="modal"
       header={
         <View style={styles.modalHeader}>
-          <Text style={type.eyebrow}>Add a piece</Text>
+          <Text style={type.eyebrow}>{product.link ? `Save from ${product.brand}` : "Add a piece"}</Text>
           <Pressable
             onPress={() => router.back()}
             accessibilityRole="button"
@@ -214,7 +237,7 @@ export default function AddItemScreen() {
       </View>
 
       <View style={[styles.submit, styles.gutter]}>
-        <Button label="Add to wardrobe" onPress={submit} disabled={!canSubmit} />
+        <Button label={product.link ? "Save piece" : "Add to wardrobe"} onPress={submit} disabled={!canSubmit} />
       </View>
     </Screen>
   );

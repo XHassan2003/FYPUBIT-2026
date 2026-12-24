@@ -1,5 +1,4 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -7,13 +6,16 @@ import { Chip } from "@/components/Chip";
 import { EmptyState } from "@/components/EmptyState";
 import { ItemSheet } from "@/components/ItemSheet";
 import { ItemTile } from "@/components/ItemTile";
+import { PhotoCard } from "@/components/PhotoCard";
 import { Screen } from "@/components/Screen";
 import { colors, fonts, gutter, inkAlpha, paperAlpha, shadow, spacing, type } from "@/constants/theme";
-import { CATEGORIES, Category, WardrobeItem } from "@/data/wardrobe";
+import { BRANDS } from "@/data/brands";
+import { CATEGORIES, Category, isOwned, WardrobeItem } from "@/data/wardrobe";
 import { useWardrobe } from "@/store/useWardrobe";
 
 const EMPTY_IMAGE = require("@/assets/images/editorial/wardrobe-empty.jpg");
 const SHOP_IMAGE = require("@/assets/images/editorial/shop-sample.jpg");
+const EXPLORE_IMAGE = require("@/assets/images/editorial/explore-hero.jpg");
 
 // width ÷ height per tile position. Cycling through uneven ratios is what stops
 // the two columns from lining up into a plain grid.
@@ -23,23 +25,29 @@ export default function WardrobeScreen() {
   const items = useWardrobe((state) => state.items);
   const removeItem = useWardrobe((state) => state.removeItem);
 
-  const [filter, setFilter] = useState<Category | "all" | "favourites">("all");
+  const [filter, setFilter] = useState<Category | "all" | "favourites" | "brands">("all");
   const [activeItem, setActiveItem] = useState<WardrobeItem | null>(null);
   const [pendingRemoval, setPendingRemoval] = useState<WardrobeItem | null>(null);
 
-  // Profile's "Loved" count opens straight onto the favourites. The value is
-  // only there to differ each time, so a second visit is noticed too.
-  const { favourites } = useLocalSearchParams<{ favourites?: string }>();
-  const [opened, setOpened] = useState<string>();
-  if (favourites && favourites !== opened) {
-    setOpened(favourites);
-    setFilter("favourites");
+  // Profile's "Loved" count opens straight onto the favourites, and Explore onto
+  // what was saved there. The value is a time, only there to differ on each
+  // visit, so the later of the two is the one just asked for.
+  const { favourites = "", brands = "" } = useLocalSearchParams<{ favourites?: string; brands?: string }>();
+  const asked = favourites > brands ? favourites : brands;
+  const [opened, setOpened] = useState("");
+  if (asked && asked !== opened) {
+    setOpened(asked);
+    setFilter(asked === favourites ? "favourites" : "brands");
   }
 
+  const owned = useMemo(() => items.filter(isOwned), [items]);
+
   const filtered = useMemo(() => {
-    if (filter === "all") return items;
-    return items.filter((item) => (filter === "favourites" ? item.favorite : item.category === filter));
-  }, [items, filter]);
+    if (filter === "all") return owned;
+    if (filter === "favourites") return items.filter((item) => item.favorite);
+    if (filter === "brands") return items.filter((item) => item.wanted);
+    return owned.filter((item) => item.category === filter);
+  }, [items, owned, filter]);
 
   // Alternate down the list so each column stays roughly the same height.
   const columns = useMemo(() => {
@@ -96,7 +104,7 @@ export default function WardrobeScreen() {
       <View>
         <View style={styles.header}>
           <View>
-            <Text style={[type.eyebrow, styles.ash]}>{items.length} pieces</Text>
+            <Text style={[type.eyebrow, styles.ash]}>{owned.length} pieces</Text>
             <Text style={[type.h1, styles.title]}>Wardrobe</Text>
           </View>
           <Pressable
@@ -109,30 +117,33 @@ export default function WardrobeScreen() {
           </Pressable>
         </View>
 
-        <Pressable
-          onPress={() => router.push("/shop")}
-          accessibilityRole="button"
-          accessibilityLabel="Should I buy this? Scan an item before you buy it"
-          style={({ pressed }) => [styles.shopCard, pressed && styles.pressed]}
-        >
-          <View style={styles.shopText}>
-            <View style={styles.shopEyebrow}>
-              <Ionicons name="bag-handle-outline" size={12} color={paperAlpha.a50} />
-              <Text style={[type.caps, styles.shopEyebrowLabel]}>Shopping assistant</Text>
-            </View>
-            <Text style={styles.shopTitle}>
-              Should I <Text style={styles.shopItalic}>buy this?</Text>
-            </Text>
-            <View style={styles.shopEyebrow}>
-              <Text style={[type.small, styles.shopBody]}>Scan an item before you buy it</Text>
-              <Ionicons name="arrow-forward" size={12} color={paperAlpha.a70} />
-            </View>
-          </View>
-          <View style={styles.shopPicture}>
-            <Image source={SHOP_IMAGE} style={styles.shopImage} contentFit="cover" />
-            <View pointerEvents="none" style={styles.shopFrame} />
-          </View>
-        </Pressable>
+        <View style={styles.tiles}>
+          <PhotoCard
+            image={SHOP_IMAGE}
+            title={
+              <>
+                Should I <Text style={styles.italic}>buy this?</Text>
+              </>
+            }
+            note="Scan it first"
+            label="Should I buy this? Scan an item before you buy it"
+            onPress={() => router.push("/shop")}
+            style={styles.tile}
+          />
+          <PhotoCard
+            image={EXPLORE_IMAGE}
+            focus={{ left: "75%" }}
+            title={
+              <>
+                Explore <Text style={styles.italic}>brands</Text>
+              </>
+            }
+            note={`${BRANDS.length} shops, try it on`}
+            label="Explore brands and try their clothes on"
+            onPress={() => router.push("/explore")}
+            style={styles.tile}
+          />
+        </View>
       </View>
 
       <View style={styles.filterBar}>
@@ -144,6 +155,7 @@ export default function WardrobeScreen() {
             onPress={() => setFilter("favourites")}
             icon={<Ionicons name="heart" size={11} color={filter === "favourites" ? colors.paper : colors.ember} />}
           />
+          <Chip label="From brands" selected={filter === "brands"} onPress={() => setFilter("brands")} />
           {CATEGORIES.map((category) => (
             <Chip
               key={category}
@@ -164,6 +176,15 @@ export default function WardrobeScreen() {
           message="Tap the heart on a piece and it will be kept here."
           actionLabel="Show all pieces"
           onAction={() => setFilter("all")}
+        />
+      ) : filtered.length === 0 && filter === "brands" ? (
+        <EmptyState
+          style={styles.empty}
+          image={EMPTY_IMAGE}
+          title="Nothing saved yet"
+          message="Browse a brand's website and keep what you like. It waits here until you buy it."
+          actionLabel="Explore brands"
+          onAction={() => router.push("/explore")}
         />
       ) : filtered.length === 0 ? (
         <EmptyState
@@ -202,23 +223,9 @@ const styles = StyleSheet.create({
   addButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center", backgroundColor: colors.ink },
   pressed: { opacity: 0.85 },
 
-  shopCard: {
-    flexDirection: "row",
-    height: 104,
-    marginHorizontal: gutter,
-    marginBottom: spacing.sm,
-    overflow: "hidden",
-    backgroundColor: colors.ink,
-  },
-  shopText: { flex: 1, justifyContent: "center", gap: 6, paddingLeft: 20, paddingRight: spacing.md },
-  shopEyebrow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  shopEyebrowLabel: { fontSize: 9.5, color: paperAlpha.a50 },
-  shopTitle: { ...type.h3, fontSize: 22, lineHeight: 26, color: colors.paper },
-  shopItalic: { fontFamily: fonts.displayItalic },
-  shopBody: { fontSize: 11, color: paperAlpha.a70 },
-  shopPicture: { width: 96 },
-  shopImage: { width: "100%", height: "100%", opacity: 0.9 },
-  shopFrame: { position: "absolute", top: 10, right: 10, bottom: 10, left: 10, borderWidth: 1, borderColor: paperAlpha.a50 },
+  tiles: { flexDirection: "row", gap: 10, paddingHorizontal: gutter, paddingBottom: spacing.sm },
+  tile: { flex: 1, height: 168 },
+  italic: { fontFamily: fonts.displayItalic },
 
   filterBar: { backgroundColor: paperAlpha.a95 },
   filterRow: { flexDirection: "row", gap: spacing.sm, paddingHorizontal: gutter, paddingVertical: spacing.md },

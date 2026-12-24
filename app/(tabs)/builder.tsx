@@ -16,6 +16,7 @@ import {
   BodySlot,
   canTryOn,
   Category,
+  isOwned,
   Occasion,
   OCCASIONS,
   shuffleOutfit,
@@ -49,7 +50,9 @@ const tap = () => {
 };
 
 export default function BuilderScreen() {
+  // The rails also hold pieces saved from brands; Style me works from what is owned.
   const items = useWardrobe((state) => state.items);
+  const owned = useMemo(() => items.filter(isOwned), [items]);
   const saveOutfit = useWardrobe((state) => state.saveOutfit);
   const savedCount = useWardrobe((state) => state.outfits.length);
   const wear = useTryOn((state) => state.wear);
@@ -118,14 +121,14 @@ export default function BuilderScreen() {
    * then settling them one at a time.
    */
   const styleMe = async () => {
-    if (styling || items.length === 0) return;
+    if (styling || owned.length === 0) return;
     setStyling(true);
     setOffline(false);
     tap();
 
     // Hold back the main piece on show, so asking again gives a new look.
     const main = picked("dresses") ?? picked("tops");
-    const hasAnother = main && items.some((item) => item.category === main.category && item.id !== main.id);
+    const hasAnother = main && owned.some((item) => item.category === main.category && item.id !== main.id);
 
     let answer: WardrobeItem[] | null = null;
     suggestOutfit(occasion, hasAnother ? [main.id] : []).then((result) => {
@@ -157,7 +160,7 @@ export default function BuilderScreen() {
         // Until the answer lands, shuffle a random look; after, its own slots.
         const reel = look
           ? look.map((piece, index) => (index < settled ? piece : random(piece)))
-          : shuffleOutfit(items, includeAccessories);
+          : shuffleOutfit(owned, includeAccessories);
         setSpinning(reel.slice(look ? settled : 0).map((piece) => bodySlot(piece) as BodySlot));
         setSelection(reel);
       }
@@ -226,7 +229,7 @@ export default function BuilderScreen() {
             <Button
               label={styling ? "Styling" : "Style me"}
               onPress={styleMe}
-              disabled={styling || items.length === 0}
+              disabled={styling || owned.length === 0}
               icon={<Ionicons name="sparkles-outline" size={14} color={colors.paper} />}
             />
           </View>

@@ -246,7 +246,7 @@ export function ItemStep({
         <Text style={[type.h1, styles.stepTitle]}>Choose your</Text>
         <Text style={[type.heroItalic, styles.stepTitleItalic]}>look.</Text>
         <Text style={[type.body, styles.stepBlurb]}>
-          Everything here is already yours. Pick a top, a bottom, shoes and
+          Your own clothes, and anything you saved from a brand. Pick a top, a bottom, shoes and
           accessories (a cap, glasses, a bag), or a single piece on its own.
         </Text>
       </View>

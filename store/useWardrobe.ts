@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { ANALYSIS_TIMEOUT_MS, API_BASE_URL, API_TIMEOUT_MS, TRY_ON_TIMEOUT_MS } from "@/constants/api";
-import { CATEGORIES, Category, OCCASIONS, Occasion, WardrobeItem, colorPairings } from "@/data/wardrobe";
+import { CATEGORIES, Category, isOwned, OCCASIONS, Occasion, WardrobeItem, colorPairings } from "@/data/wardrobe";
 import { COLOR_SEASONS, ColorSeason, SeasonId } from "@/data/colorSeasons";
 import { SWATCHES } from "@/data/swatches";
 import { authHeaders } from "./authToken";
@@ -220,6 +220,8 @@ interface WardrobeState {
   addItem: (item: Omit<WardrobeItem, "id">) => void;
   removeItem: (id: string) => void;
   toggleFavorite: (id: string) => void;
+  /** A piece saved from a brand has been bought, so it joins the wardrobe proper. */
+  markBought: (id: string) => void;
   saveOutfit: (itemIds: string[], occasion: Occasion, previewImage?: string) => void;
   removeOutfit: (id: string) => void;
   /** `exclude` holds back pieces by id, so a second ask can differ from the first. */
@@ -598,6 +600,11 @@ export const useWardrobe = create<WardrobeState>()(
           items: state.items.map((item) => (item.id === id ? { ...item, favorite: !item.favorite } : item)),
         })),
 
+      markBought: (id) =>
+        set((state) => ({
+          items: state.items.map((item) => (item.id === id ? { ...item, wanted: undefined } : item)),
+        })),
+
       saveOutfit: (itemIds, occasion, previewImage) =>
         set((state) => ({
           outfits: [
@@ -615,8 +622,8 @@ export const useWardrobe = create<WardrobeState>()(
       // on-device rule if it cannot be reached. The service is the place to put
       // the real model; this call site should not need to change again.
       suggestOutfit: async (occasion, exclude = []) => {
-        const { items: owned, profile } = get();
-        const items = owned.filter((item) => !exclude.includes(item.id));
+        const { items: all, profile } = get();
+        const items = all.filter((item) => isOwned(item) && !exclude.includes(item.id));
         const { includeAccessories } = profile.preferences;
         const season = profile.colorSeason ? COLOR_SEASONS[profile.colorSeason] : undefined;
 

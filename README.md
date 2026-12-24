@@ -1,7 +1,7 @@
 # AI Personal Stylist
 
 Two halves. A React Native app — five tabs (Home, Wardrobe, Try-on, Looks,
-Profile), five modals (Add Piece, Colour Quiz, Saved Looks, Measurements, Shopping Assistant), the stylist chat sheet and
+Profile), six modals (Add Piece, Colour Quiz, Saved Looks, Measurements, Shopping Assistant, Explore), the stylist chat sheet and
 the virtual try-on flow, all reading from one shared store, behind Clerk sign-in
 with email or Google. And a Python
 service behind it at nine endpoints: it reads a garment out of a photograph,
@@ -157,7 +157,7 @@ npm test
 ```
 
 `npm test` is Jest, through the `jest-expo` preset so React Native and Expo
-modules resolve the way they do on a device. Ten suites:
+modules resolve the way they do on a device. Eleven suites:
 `store/__tests__/useTryOn.test.ts` covers the photo check on step three of the
 try-on flow; `store/__tests__/tryOnSession.test.ts` covers a try-on being
 cleared when the account changes; `store/__tests__/useWardrobe.test.ts` covers
@@ -169,7 +169,8 @@ offline changes and uploads against a fake server; `store/__tests__/shuffleOutfi
 covers a random look never mixing a one-piece with separates; `store/__tests__/harmony.test.ts`
 holds the app's colour score to the service's numbers; `store/__tests__/shopping.test.ts` covers what
 counts for and against a purchase; `store/__tests__/offlineOutfit.test.ts` covers when the on-device rule
-wears a one-piece. Most are logic sitting in front of a paid API call or a
+wears a one-piece; `store/__tests__/explore.test.ts` covers reading a product off a shop's page
+and keeping unbought pieces out of the styling. Most are logic sitting in front of a paid API call or a
 network round trip, and exactly the kind of thing that breaks quietly. The
 Python service has its own suite; see
 [service/README.md](service/README.md#tests).
@@ -199,7 +200,7 @@ app/sso-callback.tsx     the Google redirect's landing route — outside both gu
 app/try-on.tsx           Virtual try-on — the five steps, in order
 app/(tabs)/_layout.tsx   tab bar — a floating pill with try-on raised from its middle
 app/(tabs)/index.tsx     Home     — what "/" opens, so the first screen after sign-in: hero, occasion chips, look rail, Colour DNA, stats
-app/(tabs)/wardrobe.tsx  Wardrobe — filters (with Favourites), Shopping Assistant card, 2-col masonry, add button, long-press delete
+app/(tabs)/wardrobe.tsx  Wardrobe — filters (with Favourites and From brands), Shopping Assistant and Explore tiles, 2-col masonry, add button, long-press delete
 app/(tabs)/tryon.tsx     Try-on   — the raised middle button's landing: hero, the two steps, piece rail, last look
 app/(tabs)/builder.tsx   Looks    — occasion, Style me, the look as a collage, a row per category, Saved looks
 app/(tabs)/profile.tsx   Profile  — magazine cover, stats, most loved, Colour DNA, style signature, fit card
@@ -209,6 +210,7 @@ app/saved-looks.tsx      Saved Looks modal — every saved look, try it on again
 app/measurements.tsx     Measurements modal — edit height, chest, waist, hips, shoe size
 app/chat.tsx             Stylist chat sheet — slides up over any screen, drag down to close
 app/shop.tsx             Shopping Assistant modal — photograph an item in a shop, get advice
+app/explore.tsx          Explore modal — a brand's own website in the app, with Save to Atelier
 
 constants/theme.ts       colours, type scale, spacing — the ONLY place for hexes
 constants/api.ts         the recommendation service's address and timeout
@@ -217,6 +219,8 @@ data/wardrobe.ts         Category/Occasion/WardrobeItem, try-on body-slot rules,
 data/myWardrobe.ts       placeholder for the bulk-import tool's output — not currently wired in
 data/colorSeasons.ts     four seasonal palettes, the quiz questions, computeSeason()
 data/shopping.ts         the buy / think twice / skip rules behind the Shopping Assistant
+data/brands.ts           the shops Explore opens; adding one is one entry here
+data/product.ts          reads the product on a shop's page when Save is tapped
 store/useWardrobe.ts     zustand + persist — items, outfits, profile, suggestOutfit(), matchItemToProfile()
 store/useTryOn.ts        the try-on in progress — shared by Home and the flow, not persisted
 store/useChat.ts         the conversation with the stylist, not persisted
@@ -233,6 +237,7 @@ store/__tests__/wardrobeSync.test.ts  pull/push degrading to a fallback rather t
 store/__tests__/wardrobeAccounts.test.ts  accounts, offline changes and uploads never lose or mix data
 store/__tests__/shopping.test.ts  what counts for and against a purchase
 store/__tests__/offlineOutfit.test.ts  when the on-device rule wears a one-piece
+store/__tests__/explore.test.ts  reading a shop's product page, and unbought pieces staying out of styling
 jest.setup.js            stands in for the native modules Jest has no device for
 hooks/useDisplayName.ts  Clerk's name for the Style greeting and the Profile heading
 hooks/useGarmentAnalysis.ts  pick, resize and read a garment photo
@@ -249,6 +254,8 @@ components/StylistMark.tsx      the chat icon in a circle, used by the bubble an
 components/Sheet.tsx            bottom sheet with drag-to-dismiss
 components/ItemSheet.tsx        garment detail + colour match checker, built on Sheet
 components/ItemTile.tsx         masonry tile with favourite toggle
+components/PhotoCard.tsx        a photo with a title over it, as a button — the tiles on Wardrobe and Try-on
+components/BrandTile.tsx        a shop's logo in a square, on Explore
 components/GarmentThumb.tsx     photo, or the silhouette fallback
 components/GarmentSilhouette.tsx flat per-category garment shapes
 components/Button.tsx           primary / secondary / ghost
@@ -338,6 +345,8 @@ their original sizes. Each lives at
 `editorial/try-on-sample.jpg` is different on purpose: a real studio photograph
 from Unsplash (free to use, no credit required), because it is the input to the
 paid try-on model and a real body works better there than a generated one.
+`editorial/explore-hero.jpg` is a real one too: a clothes shop, by Declan Sun on
+[Unsplash](https://unsplash.com/photos/a-rack-of-shirts-and-pants-in-a-store-6D_1ODPb7Os).
 Retailer product photography must still never be scraped or bundled.
 
 ## Where the real AI plugs in
@@ -531,7 +540,7 @@ caller: they need `CLERK_JWKS_URL` and `CLERK_ISSUER`, but not the database.
 
 Done:
 
-- The five tabs, five modals, the stylist chat and the try-on flow, wired to the shared store
+- The five tabs, six modals, the stylist chat and the try-on flow, wired to the shared store
 - **A Shopping Assistant.** "Should I buy this?" at the top of Wardrobe takes a photo of an item
   in a shop and says whether the colour suits your season, which of your pieces it
   goes with, and whether you already own one of the same kind and colour, then
@@ -539,6 +548,13 @@ Done:
   (`data/shopping.ts`, `/match`). You can try the item on before buying, or add it
   to the wardrobe after. Checked in a browser with stand-in service replies; not
   yet tried on a phone.
+- **Explore brands.** Opens a brand's own website inside the app: Khaadi, Outfitters, J.,
+  Sapphire, Breakout, Ndure, Limelight and Servis, filtered by women, men, desi, western or shoes.
+  Save to Atelier takes the product's name, link and photo address into Add Piece
+  to be checked. The piece waits under From brands, where it can be tried on;
+  Home, Style me and the chat leave it out until "I bought it" is tapped. The
+  product reader was checked against a real product page of each brand and the screens in a
+  browser; saving from inside the app has not been confirmed on a phone yet.
 - **A stylist you can ask.** A round bubble floats on every signed-in screen
   (tabs, modals and try-on), can be dragged to either side, and opens a chat sheet
   that answers from your own wardrobe and colour season, in English or Roman Urdu,
@@ -611,8 +627,8 @@ Done:
   bucket both live on Supabase's infrastructure, not this laptop, so the
   account's wardrobe and photos persist independent of whether this machine
   is even on. (The API layer that reads and writes them is a separate
-  question — see "Left".) Wired and covered by both test suites (248 passing
-  in `service/`, 57 in the app), and **verified end to end on a physical
+  question — see "Left".) Wired and covered by both test suites (249 passing
+  in `service/`, 83 in the app), and **verified end to end on a physical
   device in Expo Go**: signed in,
   added a garment with its own photo, and watched both the item and the
   uploaded photo show up in Supabase's table editor and Storage browser —
@@ -756,6 +772,13 @@ not rechecked since the move to 58.
   pattern or price, and colours are first rounded to the wardrobe's swatches. A
   wrong reading can be corrected by tapping. It works from your own photo; it
   does not search shops or websites.
+- **Explore shows brands' photos, and does not own them.** The app and this
+  repository contain none, nor any logo (those load from each brand's site too): a saved piece keeps the address of the photo on the
+  brand's site, so it disappears if the brand removes it. Reading its colour
+  sends the photo to Google, and trying it on sends it to fal. That is for a
+  student project; a public launch would need the brands' permission. A brand
+  redesigning its site could stop Save from working there (a screenshot added
+  through Add Piece still would). Levi's is missing: levi.com.pk did not answer.
 - **The stylist chat can be wrong, and is not saved.** It is a language model
   answering from a list of names, colours and occasions, not from the photos.
   It has no daily limit of its own and shares the Gemini quota with photo

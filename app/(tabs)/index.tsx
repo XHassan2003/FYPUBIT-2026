@@ -20,7 +20,7 @@ import { Screen } from "@/components/Screen";
 import { SectionHeader } from "@/components/SectionHeader";
 import { colors, gradients, gutter, inkAlpha, spacing, type } from "@/constants/theme";
 import { COLOR_SEASONS } from "@/data/colorSeasons";
-import { OCCASIONS, Occasion, WardrobeItem } from "@/data/wardrobe";
+import { isOwned, OCCASIONS, Occasion, WardrobeItem } from "@/data/wardrobe";
 import { useDisplayName } from "@/hooks/useDisplayName";
 import { useWardrobe } from "@/store/useWardrobe";
 
@@ -78,7 +78,8 @@ function LookSkeleton({ index }: { index: number }) {
  * the screen changed with the move — only where it sits in the tab bar.
  */
 export default function HomeScreen() {
-  const items = useWardrobe((state) => state.items);
+  const saved = useWardrobe((state) => state.items);
+  const items = useMemo(() => saved.filter(isOwned), [saved]);
   const outfits = useWardrobe((state) => state.outfits);
   const profile = useWardrobe((state) => state.profile);
   const suggestOutfit = useWardrobe((state) => state.suggestOutfit);
