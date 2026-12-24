@@ -12,6 +12,7 @@ import { DnaCard } from "@/components/DnaCard";
 import { GarmentThumb } from "@/components/GarmentThumb";
 import { Screen } from "@/components/Screen";
 import { SectionHeader } from "@/components/SectionHeader";
+import { FitName } from "@/components/FitName";
 import { Toggle } from "@/components/Toggle";
 import { colors, fonts, gradients, gutter, inkAlpha, paperAlpha, spacing, type } from "@/constants/theme";
 import { COLOR_SEASONS } from "@/data/colorSeasons";
@@ -169,9 +170,9 @@ export default function ProfileScreen() {
 
         <Animated.View entering={FadeInDown.duration(600).delay(150)} style={styles.coverFoot}>
           <Text style={[type.eyebrow, styles.onCoverDim]}>The wardrobe of</Text>
-          <Text style={styles.coverName} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.6}>
+          <FitName size={60} style={styles.coverName}>
             {displayName}
-          </Text>
+          </FitName>
           <Text style={styles.coverLine}>
             {season ? `${season.vibe}, ${season.name}` : "Colour vibe yet to be found"}
             {profile.styleTags.length ? ` — ${profile.styleTags.slice(0, 2).join(", ").toLowerCase()}.` : "."}
@@ -361,7 +362,7 @@ const styles = StyleSheet.create({
   glassPressed: { backgroundColor: inkAlpha.a70 },
 
   coverFoot: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: gutter, paddingBottom: spacing.xl },
-  coverName: { marginTop: spacing.md, fontFamily: fonts.display, fontSize: 60, lineHeight: 58, color: colors.paper },
+  coverName: { marginTop: spacing.md, fontFamily: fonts.display, color: colors.paper },
   coverLine: {
     marginTop: spacing.md,
     fontFamily: fonts.displayItalic,

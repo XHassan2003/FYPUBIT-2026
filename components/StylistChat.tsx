@@ -19,6 +19,7 @@ import { useDisplayName } from "@/hooks/useDisplayName";
 import { ChatMessage, MAX_QUESTION, useChat } from "@/store/useChat";
 import { useTryOn } from "@/store/useTryOn";
 import { useWardrobe } from "@/store/useWardrobe";
+import { FitName } from "./FitName";
 import { GarmentThumb } from "./GarmentThumb";
 import { HangerIcon } from "./HangerIcon";
 import { StylistMark } from "./StylistMark";
@@ -240,7 +241,7 @@ export function StylistChat({ onClose, drag }: StylistChatProps) {
       >
         {empty ? (
           <>
-            <Text style={[type.h2, styles.hello]}>Hello {name}.</Text>
+            <FitName size={type.h2.fontSize} style={[type.h2, styles.hello]}>{`Hello ${name}.`}</FitName>
             <Text style={[type.h2, styles.hello, styles.italic]}>What are we wearing?</Text>
             <Text style={[type.body, styles.intro]}>
               Tell me where you are going, the weather, or the mood, and I will style it from pieces you already

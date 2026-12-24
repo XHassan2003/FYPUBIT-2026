@@ -27,9 +27,9 @@ import { auth, fonts, spacing } from "@/constants/theme";
 import { HangerIcon } from "@/components/HangerIcon";
 
 /**
- * Everything the two auth screens need lives here: the editorial shell, the
- * field, and the submit button. Kept in one file on purpose — these parts are
- * only ever used by Sign In and Sign Up.
+ * The parts the signed-out screens share: the field, the submit button, the
+ * divider and the notice. The editorial shell is now used by Reset Password
+ * alone; Sign In and Create Account lay themselves out around a photo wall.
  */
 
 const LOOK_CARD = require("@/assets/images/editorial/auth-look.jpg");

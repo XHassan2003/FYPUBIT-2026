@@ -17,6 +17,7 @@ import Animated, {
 import { Chip } from "@/components/Chip";
 import { DnaCard } from "@/components/DnaCard";
 import { GarmentThumb } from "@/components/GarmentThumb";
+import { FitName } from "@/components/FitName";
 import { Screen } from "@/components/Screen";
 import { SectionHeader } from "@/components/SectionHeader";
 import { colors, gradients, gutter, inkAlpha, spacing, type } from "@/constants/theme";
@@ -131,7 +132,7 @@ export default function HomeScreen() {
         <View style={styles.headline}>
           <Animated.View entering={FadeInDown.duration(700).delay(150)}>
             <Text style={type.hero}>{greeting()}</Text>
-            <Text style={type.heroItalic}>{displayName}.</Text>
+            <FitName size={type.heroItalic.fontSize} style={type.heroItalic}>{`${displayName}.`}</FitName>
           </Animated.View>
           <Text style={[type.body, styles.lede]}>
             {items.length} pieces in rotation. Tell us where the day takes you and we will put the look together.
