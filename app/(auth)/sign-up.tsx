@@ -1,30 +1,18 @@
 import { useSignUp } from "@clerk/expo";
-import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { Link, router } from "expo-router";
-import { useEffect, useState } from "react";
-import {
-  BackHandler,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TextInputProps,
-  View,
-} from "react-native";
-import Animated, { FadeInDown, FadeInRight } from "react-native-reanimated";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useState } from "react";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated, { FadeInDown } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AuthNotice, AuthSubmit } from "@/components/AuthLayout";
 import { BackButton } from "@/components/BackButton";
 import { CodeBoxes } from "@/components/CodeBoxes";
 import { FitName } from "@/components/FitName";
 import { GoogleButton } from "@/components/GoogleButton";
 import { PhotoWall } from "@/components/PhotoWall";
+import { BigInput, NewPasswordInput, Question, QuestionScreen, SendAgain, stepStyles } from "@/components/Questions";
 import { authErrorMessage } from "@/constants/auth";
-import { auth, colors, dna, fonts, spacing } from "@/constants/theme";
+import { auth, fonts, spacing } from "@/constants/theme";
 
 /** A wall of looks to start from, then one question to a screen. */
 type Step = "start" | "name" | "email" | "password" | "code";
@@ -39,14 +27,6 @@ function refusedStep(error: unknown): Step | undefined {
   return param ? ABOUT[param] : undefined;
 }
 
-/** A nudge, not the rule: Clerk has the last word on what it accepts. */
-function passwordStrength(password: string): { level: 1 | 2 | 3; label: string; color: string } {
-  if (password.length < 8) return { level: 1, label: "Use 8 characters or more", color: auth.alert };
-  const mixed = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((kind) => kind.test(password)).length;
-  if (mixed >= 3 || password.length >= 14) return { level: 3, label: "Strong", color: colors.forest };
-  return { level: 2, label: "Okay. A number or symbol makes it stronger", color: auth.clay };
-}
-
 export default function SignUpScreen() {
   const { signUp, fetchStatus } = useSignUp();
   const insets = useSafeAreaInsets();
@@ -56,7 +36,6 @@ export default function SignUpScreen() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
-  const [revealed, setRevealed] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [resent, setResent] = useState(false);
 
@@ -141,16 +120,6 @@ export default function SignUpScreen() {
     else router.replace("/(auth)/welcome");
   };
 
-  // Android's back button steps back a question instead of leaving the form.
-  useEffect(() => {
-    if (step === "start") return;
-    const listener = BackHandler.addEventListener("hardwareBackPress", () => {
-      back();
-      return true;
-    });
-    return () => listener.remove();
-  });
-
   if (step === "start") {
     return (
       <View style={styles.screen}>
@@ -192,200 +161,115 @@ export default function SignUpScreen() {
   const number = step === "code" ? QUESTIONS.length : QUESTIONS.indexOf(step) + 1;
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <View style={styles.bar}>
-          <BackButton onPress={back} />
-          <View style={styles.track} accessibilityLabel={`Question ${number} of ${QUESTIONS.length}`}>
-            <LinearGradient
-              colors={dna.teaser}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={[styles.fill, { width: `${(number / QUESTIONS.length) * 100}%` }]}
+    <QuestionScreen name={step} at={number} of={QUESTIONS.length} onBack={back}>
+      {step === "name" ? (
+        <>
+          <Question title={"What should we\ncall you?"} hint="Your username. No spaces, up to 20 characters." />
+          <BigInput
+            accessibilityLabel="Username"
+            value={username}
+            onChangeText={(v) => {
+              setUsername(v.replace(/\s/g, ""));
+              setFormError(null);
+            }}
+            placeholder="yourname"
+            maxLength={20}
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="username-new"
+            textContentType="username"
+            onSubmitEditing={() => answered.name && go("email")}
+          />
+        </>
+      ) : step === "email" ? (
+        <>
+          <Text style={stepStyles.title}>Nice to meet you,</Text>
+          <FitName size={36} style={styles.name}>{`${username}.`}</FitName>
+          <Text style={stepStyles.hint}>Where should we send your code?</Text>
+          <BigInput
+            accessibilityLabel="Email"
+            value={emailAddress}
+            onChangeText={(v) => {
+              setEmailAddress(v.trim());
+              setFormError(null);
+            }}
+            placeholder="you@example.com"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            keyboardType="email-address"
+            textContentType="emailAddress"
+            onSubmitEditing={() => answered.email && go("password")}
+          />
+        </>
+      ) : step === "password" ? (
+        <>
+          <Question title={"Last one. Lock\nyour closet."} hint="Make a password only you would know." />
+          <NewPasswordInput
+            label="Password"
+            value={password}
+            onChangeText={(v) => {
+              setPassword(v);
+              setFormError(null);
+            }}
+            onSubmit={createAccount}
+          />
+        </>
+      ) : (
+        <>
+          <Question title="Check your email." hint={`We sent a six-digit code to ${emailAddress}.`} />
+          <View style={stepStyles.boxes}>
+            <CodeBoxes
+              value={code}
+              onChange={(v) => {
+                setCode(v);
+                setFormError(null);
+              }}
+              onSubmit={submitCode}
             />
           </View>
-        </View>
+        </>
+      )}
 
-        <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
-          <Animated.View key={step} entering={FadeInRight.duration(350)}>
-            {step === "name" ? (
-              <>
-                <Question title={"What should we\ncall you?"} hint="Your username. No spaces, up to 20 characters." />
-                <BigInput
-                  accessibilityLabel="Username"
-                  value={username}
-                  onChangeText={(v) => {
-                    setUsername(v.replace(/\s/g, ""));
-                    setFormError(null);
-                  }}
-                  placeholder="yourname"
-                  maxLength={20}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="username-new"
-                  textContentType="username"
-                  onSubmitEditing={() => answered.name && go("email")}
-                />
-              </>
-            ) : step === "email" ? (
-              <>
-                <Text style={styles.question}>Nice to meet you,</Text>
-                <FitName size={36} style={styles.questionName}>{`${username}.`}</FitName>
-                <Text style={styles.hint}>Where should we send your code?</Text>
-                <BigInput
-                  accessibilityLabel="Email"
-                  value={emailAddress}
-                  onChangeText={(v) => {
-                    setEmailAddress(v.trim());
-                    setFormError(null);
-                  }}
-                  placeholder="you@example.com"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="email"
-                  keyboardType="email-address"
-                  textContentType="emailAddress"
-                  onSubmitEditing={() => answered.email && go("password")}
-                />
-              </>
-            ) : step === "password" ? (
-              <>
-                <Question title={"Last one. Lock\nyour closet."} hint="Make a password only you would know." />
-                <View>
-                  <BigInput
-                    accessibilityLabel="Password"
-                    value={password}
-                    onChangeText={(v) => {
-                      setPassword(v);
-                      setFormError(null);
-                    }}
-                    placeholder="Password"
-                    autoCapitalize="none"
-                    autoComplete="new-password"
-                    secureTextEntry={!revealed}
-                    textContentType="newPassword"
-                    returnKeyType="go"
-                    onSubmitEditing={createAccount}
-                    style={styles.withEye}
-                  />
-                  <Pressable
-                    onPress={() => setRevealed((on) => !on)}
-                    accessibilityRole="button"
-                    accessibilityLabel={revealed ? "Hide password" : "Show password"}
-                    hitSlop={8}
-                    style={styles.eye}
-                  >
-                    <Ionicons name={revealed ? "eye-off-outline" : "eye-outline"} size={22} color={auth.taupe} />
-                  </Pressable>
-                </View>
-                {password ? <StrengthMeter password={password} /> : null}
-              </>
-            ) : (
-              <>
-                <Question title="Check your email." hint={`We sent a six-digit code to ${emailAddress}.`} />
-                <View style={styles.boxes}>
-                  <CodeBoxes
-                    value={code}
-                    onChange={(v) => {
-                      setCode(v);
-                      setFormError(null);
-                    }}
-                    onSubmit={submitCode}
-                  />
-                </View>
-              </>
-            )}
+      {formError ? <AuthNotice message={formError} tone="error" /> : null}
+      {resent && step === "code" ? <AuthNotice message="A new code is on its way. Check spam too." /> : null}
 
-            {formError ? <AuthNotice message={formError} tone="error" /> : null}
-            {resent && step === "code" ? <AuthNotice message="A new code is on its way. Check spam too." /> : null}
-
-            <View style={styles.next}>
-              {step === "name" ? (
-                <AuthSubmit label="Continue" busyLabel="" onPress={() => go("email")} disabled={!answered.name} />
-              ) : step === "email" ? (
-                <AuthSubmit label="Continue" busyLabel="" onPress={() => go("password")} disabled={!answered.email} />
-              ) : step === "password" ? (
-                <AuthSubmit
-                  label="Create account"
-                  busyLabel="Creating account"
-                  onPress={createAccount}
-                  busy={busy}
-                  disabled={!answered.password}
-                />
-              ) : (
-                <AuthSubmit
-                  label="Verify and continue"
-                  busyLabel="Verifying"
-                  onPress={submitCode}
-                  busy={busy}
-                  disabled={!canSubmitCode}
-                />
-              )}
-            </View>
-
-            {step === "email" && formError ? (
-              <Link href="/(auth)/sign-in" style={[styles.under, styles.link]}>
-                Sign in instead
-              </Link>
-            ) : null}
-            {step === "code" ? (
-              <Pressable onPress={resend} disabled={busy} accessibilityRole="button" hitSlop={8} style={styles.under}>
-                <Text style={styles.small}>
-                  {"Didn't get it? "}
-                  <Text style={styles.link}>Send again</Text>
-                </Text>
-              </Pressable>
-            ) : null}
-          </Animated.View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
-  );
-}
-
-function Question({ title, hint }: { title: string; hint: string }) {
-  return (
-    <>
-      <Text style={styles.question} accessibilityRole="header">
-        {title}
-      </Text>
-      <Text style={styles.hint}>{hint}</Text>
-    </>
-  );
-}
-
-/** The one field on a question's screen: large, on a single rule, keyboard already up. */
-function BigInput({ style, ...props }: TextInputProps) {
-  return (
-    <TextInput
-      autoFocus
-      returnKeyType="next"
-      placeholderTextColor={auth.taupeA50}
-      selectionColor={auth.clay}
-      {...props}
-      style={[styles.input, style]}
-    />
-  );
-}
-
-function StrengthMeter({ password }: { password: string }) {
-  const { level, label, color } = passwordStrength(password);
-
-  return (
-    <View style={styles.meter} accessibilityLiveRegion="polite">
-      <View style={styles.meterBars}>
-        {[1, 2, 3].map((bar) => (
-          <View key={bar} style={[styles.meterBar, bar <= level && { backgroundColor: color }]} />
-        ))}
+      <View style={stepStyles.next}>
+        {step === "name" ? (
+          <AuthSubmit label="Continue" busyLabel="" onPress={() => go("email")} disabled={!answered.name} />
+        ) : step === "email" ? (
+          <AuthSubmit label="Continue" busyLabel="" onPress={() => go("password")} disabled={!answered.email} />
+        ) : step === "password" ? (
+          <AuthSubmit
+            label="Create account"
+            busyLabel="Creating account"
+            onPress={createAccount}
+            busy={busy}
+            disabled={!answered.password}
+          />
+        ) : (
+          <AuthSubmit
+            label="Verify and continue"
+            busyLabel="Verifying"
+            onPress={submitCode}
+            busy={busy}
+            disabled={!canSubmitCode}
+          />
+        )}
       </View>
-      <Text style={styles.meterLabel}>{label}</Text>
-    </View>
+
+      {step === "email" && formError ? (
+        <Link href="/(auth)/sign-in" style={[stepStyles.under, stepStyles.link]}>
+          Sign in instead
+        </Link>
+      ) : null}
+      {step === "code" ? <SendAgain onPress={resend} disabled={busy} /> : null}
+    </QuestionScreen>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: auth.cream },
-  flex: { flex: 1 },
 
   start: { flexGrow: 1 },
   wall: { flex: 1, minHeight: 200 },
@@ -420,38 +304,5 @@ const styles = StyleSheet.create({
   },
 
   floatingBack: { position: "absolute", left: spacing.lg },
-
-  bar: { flexDirection: "row", alignItems: "center", gap: spacing.lg, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
-  track: { flex: 1, height: 6, borderRadius: auth.pill, overflow: "hidden", backgroundColor: auth.espressoA10 },
-  fill: { height: "100%", borderRadius: auth.pill },
-
-  page: {
-    width: "100%",
-    maxWidth: 440,
-    alignSelf: "center",
-    paddingHorizontal: 28,
-    paddingTop: spacing.xxxl,
-    paddingBottom: spacing.xl,
-  },
-  question: { fontFamily: fonts.display, fontSize: 36, lineHeight: 43, color: auth.espresso },
-  questionName: { fontFamily: fonts.displayItalic, color: auth.clay },
-  hint: { marginTop: spacing.md, fontFamily: fonts.light, fontSize: 14, lineHeight: 21, color: auth.taupe },
-  input: {
-    marginTop: spacing.xxl,
-    height: 56,
-    borderBottomWidth: 2,
-    borderBottomColor: auth.espresso,
-    fontFamily: fonts.regular,
-    fontSize: 24,
-    color: auth.espresso,
-  },
-  withEye: { paddingRight: 40 },
-  eye: { position: "absolute", right: 0, bottom: 16 },
-  meter: { marginTop: spacing.md, gap: 6 },
-  meterBars: { flexDirection: "row", gap: 6 },
-  meterBar: { flex: 1, height: 4, borderRadius: auth.pill, backgroundColor: auth.espressoA10 },
-  meterLabel: { fontFamily: fonts.light, fontSize: 12, lineHeight: 16, color: auth.taupe },
-  boxes: { marginTop: spacing.xxl },
-  next: { marginTop: 28 },
-  under: { marginTop: spacing.lg, alignSelf: "center" },
+  name: { fontFamily: fonts.displayItalic, color: auth.clay },
 });

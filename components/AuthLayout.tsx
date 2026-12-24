@@ -1,11 +1,8 @@
-import { Image } from "expo-image";
 import { CircleAlertIcon, EyeIcon, EyeOffIcon, LoaderCircleIcon } from "lucide-react-native";
-import { ReactNode, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -15,123 +12,22 @@ import {
 import Animated, {
   cancelAnimation,
   Easing,
-  FadeIn,
-  FadeInDown,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { auth, fonts, spacing } from "@/constants/theme";
-import { HangerIcon } from "@/components/HangerIcon";
 
-/**
- * The parts the signed-out screens share: the field, the submit button, the
- * divider and the notice. The editorial shell is now used by Reset Password
- * alone; Sign In and Create Account lay themselves out around a photo wall.
- */
-
-const LOOK_CARD = require("@/assets/images/editorial/auth-look.jpg");
-const FABRIC_CARD = require("@/assets/images/editorial/auth-fabric.jpg");
-
-interface AuthLayoutProps {
-  /** Screen name for assistive tech — the web build's aria-label. */
-  label: string;
-  /** Newlines break the masthead across lines, as the design intends. */
-  title: ReactNode;
-  subtitle: string;
-  badge?: string;
-  children: ReactNode;
-  footer?: ReactNode;
-  onBack?: () => void;
-  backLabel?: string;
-}
-
-export function AuthLayout({
-  label,
-  title,
-  subtitle,
-  badge,
-  children,
-  footer,
-  onBack,
-  backLabel = "Use a different email",
-}: AuthLayoutProps) {
-  return (
-    <SafeAreaView style={styles.safe} edges={["top", "bottom"]}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-        <Animated.View
-          accessibilityLabel={label}
-          entering={FadeIn.duration(300)}
-          style={styles.flex}
-        >
-          <ScrollView
-            contentContainerStyle={styles.scroll}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
-            <View style={styles.container}>
-              <View style={styles.header}>
-                <View>
-                  <Text style={styles.wordmark}>ATELIER</Text>
-                  <Text style={styles.wordmarkSub}>AI personal stylist</Text>
-                </View>
-
-                {/* Two garment cards, fanned. Decorative — hidden from readers. */}
-                <View style={styles.cards} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                  <Animated.View entering={FadeIn.duration(700)} style={styles.fabricCard}>
-                    <Image source={FABRIC_CARD} style={styles.cardImage} contentFit="cover" />
-                  </Animated.View>
-                  <Animated.View entering={FadeIn.duration(700).delay(80)} style={styles.lookCard}>
-                    <Image source={LOOK_CARD} style={styles.cardImage} contentFit="cover" />
-                  </Animated.View>
-                </View>
-              </View>
-
-              <View style={styles.rule} />
-
-              <Animated.View entering={FadeInDown.duration(550).delay(60)} style={styles.intro}>
-                {badge ? (
-                  <View style={styles.badge}>
-                    <HangerIcon size={12} color={auth.clay} />
-                    <Text style={styles.badgeLabel}>{badge}</Text>
-                  </View>
-                ) : null}
-                <Text style={[styles.title, badge ? styles.titleWithBadge : null]}>{title}</Text>
-                <Text style={styles.subtitle}>{subtitle}</Text>
-              </Animated.View>
-
-              <Animated.View entering={FadeInDown.duration(550).delay(140)} style={styles.body}>
-                {children}
-              </Animated.View>
-
-              {footer ? <View style={styles.footer}>{footer}</View> : null}
-
-              {onBack ? (
-                <Pressable onPress={onBack} style={styles.back} accessibilityRole="button">
-                  {({ pressed }) => (
-                    <Text style={[styles.backLabel, pressed && styles.backLabelPressed]}>{backLabel}</Text>
-                  )}
-                </Pressable>
-              ) : null}
-            </View>
-          </ScrollView>
-        </Animated.View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
-  );
-}
+/** The parts the signed-out screens share: the field, the submit button, the spinner, the divider and the notice. */
 
 interface AuthInputProps extends Omit<TextInputProps, "style"> {
   label: string;
   error?: string | null;
   hint?: string;
-  /** Centred display face with wide tracking — the verification code field. */
-  center?: boolean;
 }
 
-export function AuthInput({ label, error, hint, center, secureTextEntry, ...inputProps }: AuthInputProps) {
+export function AuthInput({ label, error, hint, secureTextEntry, ...inputProps }: AuthInputProps) {
   const [revealed, setRevealed] = useState(false);
   const [focused, setFocused] = useState(false);
   const isPassword = !!secureTextEntry;
@@ -157,7 +53,6 @@ export function AuthInput({ label, error, hint, center, secureTextEntry, ...inpu
           style={[
             styles.input,
             isPassword && styles.inputWithAction,
-            center && styles.inputCentered,
             focused && styles.inputFocused,
             error ? styles.inputError : null,
             error && focused ? styles.inputErrorFocused : null,
@@ -266,119 +161,6 @@ export function AuthNotice({ message, tone = "info" }: { message: string; tone?:
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: auth.cream },
-  flex: { flex: 1 },
-  scroll: { flexGrow: 1 },
-  container: {
-    flex: 1,
-    width: "100%",
-    maxWidth: 440,
-    alignSelf: "center",
-    paddingHorizontal: 28,
-    paddingTop: 36,
-    paddingBottom: 40,
-  },
-
-  header: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: spacing.xl },
-  wordmark: {
-    marginTop: spacing.lg,
-    fontFamily: fonts.display,
-    fontSize: 20,
-    lineHeight: 20,
-    letterSpacing: 5.2,
-    color: auth.espresso,
-  },
-  wordmarkSub: {
-    marginTop: 10,
-    fontFamily: fonts.regular,
-    fontSize: 9.5,
-    lineHeight: 12,
-    letterSpacing: 2.3,
-    textTransform: "uppercase",
-    color: auth.taupe,
-  },
-
-  cards: { position: "relative", height: 112, width: 104 },
-  cardImage: { width: "100%", height: "100%" },
-  fabricCard: {
-    position: "absolute",
-    right: 0,
-    top: 8,
-    height: 92,
-    width: 70,
-    borderRadius: auth.radius,
-    overflow: "hidden",
-    transform: [{ rotate: "7deg" }],
-  },
-  lookCard: {
-    position: "absolute",
-    left: 0,
-    top: 0,
-    height: 108,
-    width: 80,
-    borderRadius: auth.radius,
-    borderWidth: 1,
-    borderColor: auth.cardEdge,
-    overflow: "hidden",
-    transform: [{ rotate: "-5deg" }],
-    shadowColor: auth.espresso,
-    shadowOffset: { width: 0, height: 14 },
-    shadowOpacity: 0.28,
-    shadowRadius: 16,
-    elevation: 6,
-  },
-
-  rule: { marginTop: spacing.xxl, height: 1, width: "100%", backgroundColor: auth.espressoA10 },
-
-  intro: { marginTop: spacing.xxl },
-  badge: {
-    alignSelf: "flex-start",
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    borderRadius: auth.pill,
-    backgroundColor: auth.linen,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-  },
-  badgeLabel: {
-    fontFamily: fonts.regular,
-    fontSize: 10,
-    lineHeight: 13,
-    letterSpacing: 1.6,
-    textTransform: "uppercase",
-    color: auth.clay,
-  },
-  title: {
-    fontFamily: fonts.display,
-    fontSize: 33,
-    lineHeight: 37,
-    letterSpacing: -0.17,
-    color: auth.espresso,
-  },
-  titleWithBadge: { marginTop: spacing.lg },
-  subtitle: {
-    marginTop: spacing.md,
-    maxWidth: 300,
-    fontFamily: fonts.light,
-    fontSize: 13.5,
-    lineHeight: 21,
-    color: auth.taupe,
-  },
-
-  body: { marginTop: 36, flex: 1 },
-  footer: { marginTop: 36 },
-  back: { marginTop: spacing.xl, alignSelf: "flex-start" },
-  backLabel: {
-    fontFamily: fonts.regular,
-    fontSize: 11,
-    lineHeight: 14,
-    letterSpacing: 1.8,
-    textTransform: "uppercase",
-    color: auth.taupe,
-  },
-  backLabelPressed: { color: auth.espresso },
-
   fieldLabel: {
     fontFamily: fonts.regular,
     fontSize: 10,
@@ -401,12 +183,6 @@ const styles = StyleSheet.create({
     color: auth.espresso,
   },
   inputWithAction: { paddingRight: 48 },
-  inputCentered: {
-    textAlign: "center",
-    fontFamily: fonts.display,
-    fontSize: 22,
-    letterSpacing: 9.2,
-  },
   // The web build's focus ring. iOS renders it as a soft clay halo; Android
   // gets the border alone rather than a drop shadow it would misread.
   inputFocused: {

@@ -247,11 +247,12 @@ hooks/useDisplayName.ts  Clerk's name for the Style greeting and the Profile hea
 hooks/useGarmentAnalysis.ts  pick, resize and read a garment photo
 
 components/Onboarding.tsx       the three swipeable introduction slides
-components/AuthLayout.tsx       the auth shell, field, submit, divider and notice slab
+components/AuthLayout.tsx       the signed-out screens' field, submit button, divider and notice
+components/Questions.tsx        one question to a screen, for Create account and Reset password
 components/PhotoWall.tsx        the drifting columns of looks on Sign In and Create account
 components/FitName.tsx          a name that shrinks to fit its line
 components/CodeBoxes.tsx        the emailed code as six boxes
-components/BackButton.tsx       the round back button on Sign In and Create account
+components/BackButton.tsx       the round back button on the signed-out screens
 components/GoogleButton.tsx     the Google mark, and the SSO call behind it
 components/PhotoAnalysis.tsx    what the analyser read off the photo, and that it is editable
 components/TryOnSteps.tsx       the try-on's five steps, kept together like AuthLayout

@@ -1,12 +1,16 @@
 import { useSignIn } from "@clerk/expo";
 import { router } from "expo-router";
 import { useState } from "react";
-import { StyleSheet, View } from "react-native";
-import { AuthInput, AuthLayout, AuthNotice, AuthSubmit } from "@/components/AuthLayout";
+import { View } from "react-native";
+import { AuthNotice, AuthSubmit } from "@/components/AuthLayout";
+import { CodeBoxes } from "@/components/CodeBoxes";
+import { BigInput, NewPasswordInput, Question, QuestionScreen, SendAgain, stepStyles } from "@/components/Questions";
 import { authErrorMessage } from "@/constants/auth";
 
 /** Who, then the emailed code, then the new password. */
 type Step = "identify" | "code" | "password";
+
+const STEPS: Step[] = ["identify", "code", "password"];
 
 export default function ResetPasswordScreen() {
   const { signIn, fetchStatus } = useSignIn();
@@ -16,10 +20,15 @@ export default function ResetPasswordScreen() {
   const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
+  const [resent, setResent] = useState(false);
 
   const busy = fetchStatus === "fetching";
-  const value = step === "identify" ? identifier : step === "code" ? code : password;
-  const canSubmit = value.trim().length > 0 && !busy;
+  const answered = {
+    identify: identifier.trim().length > 0,
+    code: code.length > 0,
+    password: password.length >= 8,
+  };
+  const canSubmit = answered[step] && !busy;
 
   const sendCode = async () => {
     const { error } = await signIn.create({ identifier: identifier.trim() });
@@ -38,7 +47,7 @@ export default function ResetPasswordScreen() {
   };
 
   const checkCode = async () => {
-    const { error } = await signIn.resetPasswordEmailCode.verifyCode({ code: code.trim() });
+    const { error } = await signIn.resetPasswordEmailCode.verifyCode({ code });
     if (error) {
       setFormError(authErrorMessage(error, "That code was not accepted. Check it and try again."));
       return;
@@ -74,111 +83,88 @@ export default function ResetPasswordScreen() {
     void { identify: sendCode, code: checkCode, password: savePassword }[step]();
   };
 
-  const leave = async () => {
+  const resend = async () => {
+    setFormError(null);
+    setResent(false);
+    const { error } = await signIn.resetPasswordEmailCode.sendCode();
+    if (error) setFormError(authErrorMessage(error, "We could not send another code."));
+    else setResent(true);
+  };
+
+  /** From the first question out to Sign In, from the others back to the first. */
+  const back = async () => {
     await signIn.reset();
-    if (router.canGoBack()) router.back();
+    setFormError(null);
+    setResent(false);
+    setCode("");
+    setPassword("");
+
+    if (step !== "identify") setStep("identify");
+    else if (router.canGoBack()) router.back();
     else router.replace("/(auth)/sign-in");
   };
 
-  const copy = {
-    identify: {
-      title: "Reset your password.",
-      subtitle: "Enter your email or username and we will email you a code.",
-      action: "Send code",
-      busyAction: "Sending",
-    },
-    code: {
-      title: "Check your inbox\nto continue.",
-      subtitle: "We emailed a six-digit code to the address on that account.",
-      action: "Verify code",
-      busyAction: "Verifying",
-    },
-    password: {
-      title: "Choose a new password.",
-      subtitle: "You will be signed in with it, and signed out everywhere else.",
-      action: "Save password",
-      busyAction: "Saving",
-    },
+  const edit = (set: (value: string) => void) => (value: string) => {
+    set(value);
+    setFormError(null);
+  };
+
+  const action = {
+    identify: { label: "Send code", busyLabel: "Sending" },
+    code: { label: "Verify code", busyLabel: "Verifying" },
+    password: { label: "Save password", busyLabel: "Saving" },
   }[step];
 
   return (
-    <AuthLayout
-      label="Reset password"
-      title={copy.title}
-      subtitle={copy.subtitle}
-      onBack={leave}
-      backLabel="Back to sign in"
-    >
+    <QuestionScreen name={step} at={STEPS.indexOf(step) + 1} of={STEPS.length} onBack={back}>
       {step === "identify" ? (
-        <AuthInput
-          key="identify"
-          label="Email or username"
-          value={identifier}
-          onChangeText={(v) => {
-            setIdentifier(v);
-            setFormError(null);
-          }}
-          placeholder="you@example.com"
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="username"
-          textContentType="username"
-          keyboardType="email-address"
-          onSubmitEditing={submit}
-          returnKeyType="go"
-        />
+        <>
+          <Question title={"Locked out?\nIt happens."} hint="Tell us your email or username and we will send you a code." />
+          <BigInput
+            accessibilityLabel="Email or username"
+            value={identifier}
+            onChangeText={edit(setIdentifier)}
+            placeholder="you@example.com"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="username"
+            textContentType="username"
+            keyboardType="email-address"
+            returnKeyType="go"
+            onSubmitEditing={submit}
+          />
+        </>
       ) : step === "code" ? (
-        <AuthInput
-          key="code"
-          label="Verification code"
-          value={code}
-          onChangeText={(v) => {
-            setCode(v);
-            setFormError(null);
-          }}
-          placeholder="––––––"
-          keyboardType="number-pad"
-          autoComplete="one-time-code"
-          textContentType="oneTimeCode"
-          onSubmitEditing={submit}
-          returnKeyType="go"
-          maxLength={6}
-          center
-        />
+        <>
+          <Question title="Check your email." hint="We sent a six-digit code to the address on that account." />
+          <View style={stepStyles.boxes}>
+            <CodeBoxes value={code} onChange={edit(setCode)} onSubmit={submit} />
+          </View>
+        </>
       ) : (
-        <AuthInput
-          key="password"
-          label="New password"
-          value={password}
-          onChangeText={(v) => {
-            setPassword(v);
-            setFormError(null);
-          }}
-          placeholder="Your new password"
-          autoCapitalize="none"
-          autoComplete="new-password"
-          secureTextEntry
-          textContentType="newPassword"
-          onSubmitEditing={submit}
-          returnKeyType="go"
-        />
+        <>
+          <Question
+            title={"Fresh password,\nfresh start."}
+            hint="You will be signed in with it, and signed out everywhere else."
+          />
+          <NewPasswordInput label="New password" value={password} onChangeText={edit(setPassword)} onSubmit={submit} />
+        </>
       )}
 
       {formError ? <AuthNotice message={formError} tone="error" /> : null}
+      {resent && step === "code" ? <AuthNotice message="A new code is on its way. Check spam too." /> : null}
 
-      <View style={styles.submit}>
+      <View style={stepStyles.next}>
         <AuthSubmit
-          label={copy.action}
-          busyLabel={copy.busyAction}
+          label={action.label}
+          busyLabel={action.busyLabel}
           onPress={submit}
           busy={busy}
           disabled={!canSubmit}
         />
       </View>
-    </AuthLayout>
+
+      {step === "code" ? <SendAgain onPress={resend} disabled={busy} /> : null}
+    </QuestionScreen>
   );
 }
-
-const styles = StyleSheet.create({
-  submit: { marginTop: 28 },
-});

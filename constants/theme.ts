@@ -231,7 +231,6 @@ export const auth = {
   taupeA80: "rgba(140, 128, 118, 0.80)",
   alertA08: "rgba(168, 70, 58, 0.08)",
   alertA50: "rgba(168, 70, 58, 0.50)",
-  cardEdge: "rgba(255, 255, 255, 0.70)",
 
   // The one place in the app that rounds anything.
   radius: 14,
