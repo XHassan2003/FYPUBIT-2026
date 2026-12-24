@@ -13,7 +13,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
-import { colors, gutter, inkAlpha, paperAlpha, spacing, type } from "@/constants/theme";
+import { colors, gradients, gutter, inkAlpha, paperAlpha, spacing, type } from "@/constants/theme";
 import { bodySlot, Category, TRY_ON_CATEGORIES, WardrobeItem } from "@/data/wardrobe";
 import type { PhotoConcern } from "@/store/useTryOn";
 import { Button } from "./Button";
@@ -378,11 +378,51 @@ interface ConfirmStepProps {
   /** Something detectably wrong with the photo — see `assessPhoto`. */
   concern?: PhotoConcern;
   onChangePhoto: () => void;
+  /** Set when there are no try-ons left. */
+  usedUp?: { limit: number; until: number };
+  onWaitOver: () => void;
 }
 
-export function ConfirmStep({ photo, items, concern, onChangePhoto }: ConfirmStepProps) {
+/** "23h 59m", or "24 hours" when it comes out whole. */
+function waitLabel(milliseconds: number): string {
+  const minutes = Math.max(1, Math.ceil(milliseconds / 60000));
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  return minutes % 60 === 0 ? `${hours} hour${hours === 1 ? "" : "s"}` : `${hours}h ${minutes % 60}m`;
+}
+
+/** Shown in place of a refusal once the account's try-ons are used up. */
+function UsedUpCard({ limit, until, onOver }: { limit: number; until: number; onOver: () => void }) {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setNow(Date.now());
+      if (Date.now() >= until) onOver();
+    }, 15000);
+    return () => clearInterval(id);
+  }, [until, onOver]);
+
+  return (
+    <Animated.View entering={FadeInDown.duration(420)}>
+      <LinearGradient colors={gradients.studio} style={styles.usedUp}>
+        <Text style={[type.eyebrow, styles.usedUpEyebrow]}>Daily limit reached</Text>
+        <Text style={[type.h2, styles.usedUpTitle]}>Come back in</Text>
+        <Text style={[type.hero, styles.usedUpWait]} numberOfLines={1} adjustsFontSizeToFit>
+          {waitLabel(until - now)}
+        </Text>
+        <Text style={[type.body, styles.usedUpNote]}>
+          You have used all {limit} try-ons. All {limit} come back together.
+        </Text>
+      </LinearGradient>
+    </Animated.View>
+  );
+}
+
+export function ConfirmStep({ photo, items, concern, onChangePhoto, usedUp, onWaitOver }: ConfirmStepProps) {
   return (
     <Animated.View entering={FadeIn.duration(320)} style={styles.step}>
+      {usedUp ? <UsedUpCard {...usedUp} onOver={onWaitOver} /> : null}
       <Text style={[type.eyebrow, styles.ash]}>Step three</Text>
       <Text style={[type.h1, styles.stepTitle]}>Your</Text>
       <Text style={[type.heroItalic, styles.stepTitleItalic]}>look.</Text>
@@ -465,10 +505,13 @@ export function ConfirmStep({ photo, items, concern, onChangePhoto }: ConfirmSte
  */
 export function ConfirmStepFooter({
   items,
+  disabled,
   onGenerate,
   onChangePiece,
 }: {
   items: WardrobeItem[];
+  /** No try-ons left. */
+  disabled?: boolean;
   onGenerate: () => void;
   onChangePiece: () => void;
 }) {
@@ -477,7 +520,8 @@ export function ConfirmStepFooter({
       <Button
         label="Try it on"
         onPress={onGenerate}
-        icon={<HangerIcon size={14} color={colors.paper} />}
+        disabled={disabled}
+        icon={<HangerIcon size={14} color={disabled ? colors.ash : colors.paper} />}
       />
       <Pressable onPress={onChangePiece} style={styles.confirmSwap} hitSlop={6}>
         <Text style={styles.confirmSwapLabel}>
@@ -851,6 +895,11 @@ const styles = StyleSheet.create({
 
   // shared step scaffolding
   step: { paddingHorizontal: gutter, paddingTop: spacing.xxl },
+  usedUp: { padding: spacing.xl, marginBottom: spacing.xxl },
+  usedUpEyebrow: { color: paperAlpha.a60 },
+  usedUpTitle: { marginTop: spacing.lg, color: colors.paper },
+  usedUpWait: { color: colors.paper, fontSize: 52, lineHeight: 60 },
+  usedUpNote: { marginTop: spacing.md, color: paperAlpha.a70 },
   stepTitle: { marginTop: spacing.md, fontSize: 36, lineHeight: 37 },
   stepTitleItalic: { fontSize: 36, lineHeight: 37 },
   stepBlurb: { marginTop: spacing.lg, maxWidth: 300 },

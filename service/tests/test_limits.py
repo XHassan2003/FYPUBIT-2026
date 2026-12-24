@@ -74,20 +74,47 @@ def test_an_allowance_comes_back_a_day_after_it_was_used(tmp_path, clock):
     counter.claim("user_a")
 
 
-def test_the_window_slides_rather_than_resetting_all_at_once(tmp_path, clock):
+def test_using_the_last_one_starts_a_whole_day_s_wait(tmp_path, clock):
     counter = limiter(tmp_path, clock, limit=2)
     counter.claim("user_a")
     clock.now += 10 * HOUR
     counter.claim("user_a")
 
-    # 15 hours on, the first has aged out but the second has not: one free, not two.
+    with pytest.raises(TryOnLimitReached) as stopped:
+        counter.claim("user_a")
+    assert stopped.value.retry_after == DAY
+    assert "You can generate more in 24 hours." in str(stopped.value)
+
+    # A day after the first one, it still waits for the last. Someone else
+    # trying on meanwhile clears out old entries and must not clear these.
     clock.now += 15 * HOUR
+    counter.claim("user_b")
+    with pytest.raises(TryOnLimitReached):
+        counter.claim("user_a")
+
+    # A day after the last one, the whole allowance is back.
+    clock.now += 9 * HOUR + 1
+    counter.claim("user_a")
     counter.claim("user_a")
     with pytest.raises(TryOnLimitReached):
         counter.claim("user_a")
 
 
-def test_the_message_says_how_long_until_the_next_one(tmp_path, clock):
+def test_try_ons_that_did_not_use_up_the_allowance_age_out_one_by_one(tmp_path, clock):
+    counter = limiter(tmp_path, clock, limit=3)
+    counter.claim("user_a")
+    clock.now += 20 * HOUR
+    counter.claim("user_a")
+
+    # The first is over a day old, the second is not: two are left.
+    clock.now += 5 * HOUR
+    counter.claim("user_a")
+    counter.claim("user_a")
+    with pytest.raises(TryOnLimitReached):
+        counter.claim("user_a")
+
+
+def test_the_message_says_how_long_is_left(tmp_path, clock):
     counter = limiter(tmp_path, clock, limit=1)
     counter.claim("user_a")
     clock.now += 22 * HOUR + 30 * 60
@@ -96,7 +123,7 @@ def test_the_message_says_how_long_until_the_next_one(tmp_path, clock):
         counter.claim("user_a")
 
     assert "1 hour 30 minutes" in str(stopped.value)
-    assert "all 1 of today's try-ons" in str(stopped.value)
+    assert "all 1 of your try-ons" in str(stopped.value)
     assert 1 * HOUR + 29 * 60 < stopped.value.retry_after <= 1 * HOUR + 31 * 60
 
 
@@ -157,11 +184,22 @@ def test_a_disk_that_cannot_be_written_does_not_stop_a_try_on(tmp_path, clock):
         counter.claim("user_a")
 
 
+def test_asking_how_long_is_left_does_not_use_one_up(tmp_path, clock):
+    counter = limiter(tmp_path, clock, limit=1)
+
+    assert [counter.wait("user_a") for _ in range(3)] == [0, 0, 0]
+    counter.claim("user_a")
+    assert counter.wait("user_a") == DAY
+
+    clock.now += DAY + 1
+    assert counter.wait("user_a") == 0
+
+
 # --- the setting -----------------------------------------------------------
 
 
-def test_the_default_is_twenty_a_day():
-    assert limits.try_on_limiter().limit == 20
+def test_the_default_is_five_a_day():
+    assert limits.try_on_limiter().limit == 5
 
 
 def test_the_environment_sets_the_limit(monkeypatch):
@@ -175,7 +213,7 @@ def test_something_that_is_not_a_number_falls_back_to_the_default(monkeypatch):
     monkeypatch.setenv("TRYON_LIMIT_PER_DAY", "lots")
     limits.reset()
 
-    assert limits.try_on_limiter().limit == 20
+    assert limits.try_on_limiter().limit == 5
 
 
 # --- through the endpoint --------------------------------------------------
@@ -219,7 +257,7 @@ def test_a_try_on_past_the_limit_is_refused_without_calling_the_model(monkeypatc
     refused = post()
 
     assert refused.status_code == 429
-    assert "2 of today's try-ons" in refused.json()["detail"]
+    assert "2 of your try-ons" in refused.json()["detail"]
     assert int(refused.headers["Retry-After"]) > 0
     assert len(model) == 2
 
@@ -271,3 +309,20 @@ def test_a_generation_that_was_sent_and_failed_still_counts(monkeypatch):
 def test_a_caller_who_is_not_signed_in_is_stopped_before_the_count(signed_out, model):
     assert post().status_code == 401
     assert model == []
+
+
+@pytest.mark.usefixtures("signed_in")
+def test_the_app_can_ask_whether_a_try_on_is_left(monkeypatch, model):
+    monkeypatch.setenv("TRYON_LIMIT_PER_DAY", "1")
+    limits.reset()
+
+    assert client.get("/try-on/allowance").json() == {"limit": 1, "retryAfter": 0}
+    assert post().status_code == 200
+
+    used_up = client.get("/try-on/allowance").json()
+    assert used_up["limit"] == 1
+    assert DAY - 60 < used_up["retryAfter"] <= DAY
+
+
+def test_the_allowance_needs_a_sign_in(signed_out):
+    assert client.get("/try-on/allowance").status_code == 401

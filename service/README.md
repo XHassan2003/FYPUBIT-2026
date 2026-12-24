@@ -242,10 +242,13 @@ billed either way, so a tight ceiling spends the money and discards the result.
 Nano Banana answers with a JPEG and FASHN with a PNG. The app reads `mimeType`
 rather than assuming.
 
-**Each account can start 20 try-ons in any 24 hours** (`limits.py`), because every
+**Each account can start 5 try-ons in any 24 hours** (`limits.py`), because every
 one is billed and signing in stops strangers but not one account running up the
 balance. Past it the service answers **429** with a `Retry-After` header and a
-message saying when the next one frees up. Set `TRYON_LIMIT_PER_DAY` in `.env` to
+message saying how long to wait. Using the fifth starts a 24-hour wait, after
+which all five are back. `GET /try-on/allowance` answers `{ limit, retryAfter }`
+without using one up, so the app can grey out **Try it on** and show the wait
+before anyone taps it. Set `TRYON_LIMIT_PER_DAY` in `.env` to
 change it, or to `0` to switch it off. A try-on counts only once it is about to be
 sent to the model: a request refused for a missing key, an impossible outfit or an
 unreadable image costs nothing and is not counted, while one that was sent and then

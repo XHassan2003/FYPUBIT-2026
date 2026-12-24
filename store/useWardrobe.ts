@@ -123,6 +123,13 @@ export type AnalysisOutcome =
   | { ok: false; message: string };
 
 /** One reference image for the try-on: a garment, already encoded. */
+export interface TryOnAllowance {
+  /** Try-ons an account gets before it has to wait. */
+  limit: number;
+  /** Seconds left to wait, 0 when one is free. */
+  retryAfter: number;
+}
+
 export interface TryOnGarment {
   image: string;
   mimeType: string;
@@ -221,6 +228,8 @@ interface WardrobeState {
     personMimeType: string,
     garments: TryOnGarment[]
   ) => Promise<TryOnOutcome>;
+  /** Null when it could not be found out; the service enforces the limit either way. */
+  checkTryOnAllowance: () => Promise<TryOnAllowance | null>;
 }
 
 /** The "Works well" line in harmonyVerdict. */
@@ -600,6 +609,27 @@ export const useWardrobe = create<WardrobeState>()(
 
       // Like the analyser, there is nothing on the device to fall back to, so
       // a failure is reported rather than papered over.
+      checkTryOnAllowance: async () => {
+        if (!API_BASE_URL) return null;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+        try {
+          const response = await fetch(`${API_BASE_URL}/try-on/allowance`, {
+            headers: await authHeaders(),
+            signal: controller.signal,
+          });
+          if (!response.ok) return null;
+          const data = await response.json();
+          if (typeof data?.limit !== "number" || typeof data.retryAfter !== "number") return null;
+          return { limit: data.limit, retryAfter: data.retryAfter };
+        } catch (error) {
+          console.warn("[stylist] could not check the try-on limit:", error);
+          return null;
+        } finally {
+          clearTimeout(timeout);
+        }
+      },
+
       generateTryOn: async (personBase64, personMimeType, garments) => {
         try {
           const result = await fetchTryOn(personBase64, personMimeType, garments);

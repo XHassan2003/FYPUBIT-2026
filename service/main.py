@@ -34,6 +34,7 @@ from models import (
     MatchRequest,
     MatchResponse,
     RecommendRequest,
+    TryOnAllowance,
     TryOnRequest,
     TryOnResponse,
     WardrobeItem,
@@ -206,6 +207,13 @@ def chat(request: ChatRequest) -> ChatResponse:
         raise HTTPException(status_code=502, detail=str(err)) from err
 
     return ChatResponse(reply=answer["reply"], itemIds=answer["itemIds"])
+
+
+@app.get("/try-on/allowance", response_model=TryOnAllowance)
+def try_on_allowance(user_id: str = Depends(get_current_user_id)) -> TryOnAllowance:
+    """So the app can say "come back tomorrow" before anyone taps Try it on."""
+    limiter = try_on_limiter()
+    return TryOnAllowance(limit=limiter.limit, retryAfter=limiter.wait(user_id))
 
 
 @app.post("/try-on", response_model=TryOnResponse)

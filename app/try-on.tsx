@@ -75,6 +75,9 @@ export default function TryOnScreen() {
   const share = useTryOn((state) => state.share);
   const saveToDevice = useTryOn((state) => state.saveToDevice);
   const changePhoto = useTryOn((state) => state.changePhoto);
+  const usedUp = useTryOn((state) => state.usedUp);
+  const checkAllowance = useTryOn((state) => state.checkAllowance);
+  const clearUsedUp = useTryOn((state) => state.clearUsedUp);
 
   // Home opens the flow at whichever step is still unanswered, but never past
   // something that is actually missing — a deep link with a stale step should
@@ -135,8 +138,19 @@ export default function TryOnScreen() {
     return () => clearTimeout(id);
   }, [toast]);
 
+  // Asked on the last step before spending, and again on the result, so the one
+  // that used up the last try-on is known before "Generate again".
+  useEffect(() => {
+    if (step === "confirm" || step === "result") void checkAllowance();
+  }, [step, checkAllowance]);
+
   const run = async () => {
     if (selected.length === 0) return;
+    // None left: show the card that says so instead of a wait and a refusal.
+    if (usedUp) {
+      setStep("confirm");
+      return;
+    }
     setStep("generating");
     setSaved(false);
     setSavedToDevice(false);
@@ -275,6 +289,8 @@ export default function TryOnScreen() {
                 items={selected}
                 concern={photoConcern}
                 onChangePhoto={onChangePhoto}
+                usedUp={usedUp}
+                onWaitOver={clearUsedUp}
               />
             ) : null}
           </ScrollView>
@@ -287,7 +303,12 @@ export default function TryOnScreen() {
 
       {/* Outside the scroll view, so the main button is always within reach. */}
       {step === "confirm" && photo && selected.length > 0 ? (
-        <ConfirmStepFooter items={selected} onGenerate={run} onChangePiece={() => setStep("item")} />
+        <ConfirmStepFooter
+          items={selected}
+          disabled={!!usedUp}
+          onGenerate={run}
+          onChangePiece={() => setStep("item")}
+        />
       ) : null}
       {step === "item" ? <ItemStepFooter selected={selected} onContinue={() => setStep("confirm")} /> : null}
 

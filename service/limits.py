@@ -11,9 +11,10 @@ does not use up anyone's allowance. A generation that was sent and then failed
 does count: a timeout does not cancel the job on fal, which carries on and is
 billed whether or not we are still listening.
 
-**The window slides.** "Today" is the last 24 hours, not the calendar day, so
-there is no midnight at which everyone's allowance resets at once, and the
-message can say exactly how long until the next one frees up.
+**Using the last one starts a day's wait.** Try-ons are counted over the last 24
+hours, not the calendar day. Once an account has used its whole allowance it
+waits 24 hours from the last of them and then has all of them back, so "come back
+tomorrow" is the whole rule and the message can say exactly how long is left.
 
 **Where it is kept.** In a small file beside the service, because the service
 restarts often (uvicorn's reloader kills it whenever a source file changes) and
@@ -22,9 +23,9 @@ It holds account ids and times and nothing else, and it is not committed. It
 assumes a single service process, which is how this project runs. A hosted,
 multi-process service would want the count in the database instead.
 
-`TRYON_LIMIT_PER_DAY` sets the limit (default 20, so a day of demos and testing
-fits with room to spare while the worst case stays at about $3 an account).
-Set it to 0 to switch the limit off.
+`TRYON_LIMIT_PER_DAY` sets the limit (default 5, so the worst case is about
+$0.75 an account a day). Raise it for a day of demos or testing, or set it to 0
+to switch the limit off.
 """
 
 import json
@@ -39,13 +40,13 @@ from typing import Callable, Optional
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_LIMIT = 20
+DEFAULT_LIMIT = 5
 WINDOW_SECONDS = 24 * 60 * 60
 DEFAULT_PATH = Path(__file__).with_name(".tryon-usage.json")
 
 
 class TryOnLimitReached(Exception):
-    """This account has used its allowance. `retry_after` is seconds until one frees up."""
+    """This account has used its allowance. `retry_after` is seconds until it has it back."""
 
     def __init__(self, message: str, retry_after: int) -> None:
         super().__init__(message)
@@ -120,6 +121,34 @@ class UsageLimiter:
             # try-on over a disk problem would be the wrong trade.
             logger.warning("Could not save the try-on count to %s: %s", self._path, err)
 
+    def _prune(self, now: float) -> dict[str, list[float]]:
+        """Drop what is over a day old, for everyone, so the file does not grow for ever."""
+        uses = self._load()
+        cutoff = now - self._window
+        # A used-up allowance is kept whole until a day after its last try-on,
+        # or the oldest would free up on its own.
+        for key in list(uses):
+            if len(uses[key]) < self._limit or uses[key][-1] <= cutoff:
+                uses[key] = [stamp for stamp in uses[key] if stamp > cutoff]
+            if not uses[key]:
+                del uses[key]
+        return uses
+
+    def _until_free(self, recent: list[float], now: float) -> int:
+        """Seconds this account still has to wait, or 0 when it can try on."""
+        if len(recent) < self._limit:
+            return 0
+        return max(1, math.ceil(recent[-1] + self._window - now))
+
+    def wait(self, user_id: str) -> int:
+        """How long until this account can try on again, without using one up."""
+        if self._limit <= 0:
+            return 0
+
+        with self._lock:
+            now = self._clock()
+            return self._until_free(self._prune(now).get(user_id, []), now)
+
     def claim(self, user_id: str) -> None:
         """Use one of this account's try-ons, or raise `TryOnLimitReached`."""
         if self._limit <= 0:
@@ -127,22 +156,13 @@ class UsageLimiter:
 
         with self._lock:
             now = self._clock()
-            uses = self._load()
-            cutoff = now - self._window
-
-            # Drop what has slid out of the window, for everyone, so the file
-            # does not grow for ever.
-            for key in list(uses):
-                uses[key] = [stamp for stamp in uses[key] if stamp > cutoff]
-                if not uses[key]:
-                    del uses[key]
-
+            uses = self._prune(now)
             recent = uses.get(user_id, [])
-            if len(recent) >= self._limit:
-                retry_after = max(1, math.ceil(recent[0] + self._window - now))
+            retry_after = self._until_free(recent, now)
+            if retry_after:
                 raise TryOnLimitReached(
-                    f"You have used all {self._limit} of today's try-ons. "
-                    f"The next one is free in {_wait_phrase(retry_after)}.",
+                    f"You have used all {self._limit} of your try-ons. "
+                    f"You can generate more in {_wait_phrase(retry_after)}.",
                     retry_after,
                 )
 

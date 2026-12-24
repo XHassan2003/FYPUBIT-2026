@@ -141,6 +141,13 @@ class TryOnResponse(BaseModel):
     mime_type: str = Field(default="image/jpeg", alias="mimeType")
 
 
+class TryOnAllowance(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    limit: int = Field(description="Try-ons an account gets before it has to wait; 0 means no limit")
+    retry_after: int = Field(alias="retryAfter", description="Seconds left to wait, 0 when one is free")
+
+
 class MatchResponse(BaseModel):
     """What the app's `MatchResult` needs, plus the workings behind it."""
 

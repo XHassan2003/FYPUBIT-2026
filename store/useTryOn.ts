@@ -229,6 +229,8 @@ interface TryOnState {
   resultMimeType: string;
   status: TryOnStatus;
   error: string | null;
+  /** Set once the account's try-ons are used up: how many, and when they return (ms). */
+  usedUp?: { limit: number; until: number };
 
   setPhoto: (uri: string) => void;
   /**
@@ -259,6 +261,10 @@ interface TryOnState {
   saveToDevice: () => Promise<boolean>;
   changePhoto: () => void;
   clearError: () => void;
+  /** Ask the service whether a try-on is left, and remember the answer. */
+  checkAllowance: () => Promise<void>;
+  /** The wait is over. */
+  clearUsedUp: () => void;
 }
 
 /** Counts resets, so work started for one account cannot land in the next one. */
@@ -329,12 +335,22 @@ export const useTryOn = create<TryOnState>()((set, get) => {
       resultMimeType: "image/png",
       status: "idle",
       error: null,
+      usedUp: undefined,
     });
   },
   useSamplePhoto: () => {
     void adopt(TRY_ON_DEMO_PHOTO);
   },
   clearError: () => set({ error: null }),
+  clearUsedUp: () => set({ usedUp: undefined }),
+
+  checkAllowance: async () => {
+    const startedIn = session;
+    const allowance = await useWardrobe.getState().checkTryOnAllowance();
+    if (!allowance || session !== startedIn) return;
+    const { limit, retryAfter } = allowance;
+    set({ usedUp: retryAfter > 0 ? { limit, until: Date.now() + retryAfter * 1000 } : undefined });
+  },
 
   changePhoto: () =>
     set({

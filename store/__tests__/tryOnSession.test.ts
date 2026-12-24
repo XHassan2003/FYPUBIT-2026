@@ -36,10 +36,11 @@ const piece = (id: string, category: WardrobeItem["category"], image: string | u
 });
 
 const realGenerate = useWardrobe.getState().generateTryOn;
+const realCheck = useWardrobe.getState().checkTryOnAllowance;
 
 beforeEach(() => {
   useTryOn.getState().reset();
-  useWardrobe.setState({ ownerId: "a", generateTryOn: realGenerate });
+  useWardrobe.setState({ ownerId: "a", generateTryOn: realGenerate, checkTryOnAllowance: realCheck });
 });
 
 it("forgets the photo, pieces and result when the account changes", () => {
@@ -53,6 +54,47 @@ it("forgets the photo, pieces and result when the account changes", () => {
   expect(state.itemIds).toEqual([]);
   expect(state.result).toBeUndefined();
   expect(state.status).toBe("idle");
+});
+
+const answers = (retryAfter: number) => ({ checkTryOnAllowance: async () => ({ limit: 5, retryAfter }) });
+
+it("notes when the try-ons are used up, and forgets once one is free", async () => {
+  useWardrobe.setState(answers(86400));
+  await useTryOn.getState().checkAllowance();
+
+  const { usedUp } = useTryOn.getState();
+  expect(usedUp?.limit).toBe(5);
+  expect(usedUp!.until - Date.now()).toBeGreaterThan(86_390_000);
+
+  useWardrobe.setState(answers(0));
+  await useTryOn.getState().checkAllowance();
+  expect(useTryOn.getState().usedUp).toBeUndefined();
+});
+
+it("keeps what it knew when the service cannot be asked", async () => {
+  useWardrobe.setState(answers(3600));
+  await useTryOn.getState().checkAllowance();
+
+  useWardrobe.setState({ checkTryOnAllowance: async () => null });
+  await useTryOn.getState().checkAllowance();
+
+  expect(useTryOn.getState().usedUp?.limit).toBe(5);
+});
+
+it("does not carry one account's wait over to the next", async () => {
+  useWardrobe.setState({
+    checkTryOnAllowance: async () => {
+      useWardrobe.setState({ ownerId: undefined });
+      return { limit: 5, retryAfter: 3600 };
+    },
+  });
+  await useTryOn.getState().checkAllowance();
+  expect(useTryOn.getState().usedUp).toBeUndefined();
+
+  useTryOn.setState({ usedUp: { limit: 5, until: Date.now() + 1000 } });
+  useWardrobe.setState({ ownerId: "b" });
+  useWardrobe.setState({ ownerId: undefined });
+  expect(useTryOn.getState().usedUp).toBeUndefined();
 });
 
 it("keeps a try-on through ordinary wardrobe changes", () => {

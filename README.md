@@ -285,7 +285,7 @@ assets/images/editorial/  photographs used by Home, the try-on screen, Wardrobe,
                           (`builder-stage.jpg` is unused)
 
 service/                 the Python service — nine endpoints: /recommend, /match,
-                         /analyse, /chat, /try-on, /wardrobe (GET/PUT),
+                         /analyse, /chat, /try-on (+ /allowance), /wardrobe (GET/PUT),
                          /wardrobe/images, /health; see service/README.md
 ```
 
@@ -595,11 +595,11 @@ Done:
   the Clerk token like the wardrobe endpoints do (an unsigned or forged token
   gets a 401), so a stranger who finds the address cannot spend the Gemini and
   fal credit.
-- **A daily try-on limit per account.** Each account can start 20 try-ons in any
+- **A daily try-on limit per account.** Each account can start 5 try-ons in any
   24 hours (`TRYON_LIMIT_PER_DAY`, `service/limits.py`), so one account or a stuck
   retry cannot run down the fal balance. A try-on counts only once it is really
-  sent to the model, and the app shows the service's message, which says when the
-  next one frees up.
+  sent to the model. Using the fifth starts a 24-hour wait; the app asks
+  `GET /try-on/allowance`, greys out **Try it on** and shows how long is left.
 - **Password reset.** "Forgot password?" on sign-in sends an emailed code, then
   takes a new password and signs the user in.
 - **Photo analysis falls back to a second model.** If the first Gemini model is
