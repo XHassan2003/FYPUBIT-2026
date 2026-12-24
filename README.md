@@ -157,7 +157,7 @@ npm test
 ```
 
 `npm test` is Jest, through the `jest-expo` preset so React Native and Expo
-modules resolve the way they do on a device. Nine suites:
+modules resolve the way they do on a device. Ten suites:
 `store/__tests__/useTryOn.test.ts` covers the photo check on step three of the
 try-on flow; `store/__tests__/tryOnSession.test.ts` covers a try-on being
 cleared when the account changes; `store/__tests__/useWardrobe.test.ts` covers
@@ -168,7 +168,8 @@ unreachable; `store/__tests__/wardrobeAccounts.test.ts` covers accounts,
 offline changes and uploads against a fake server; `store/__tests__/shuffleOutfit.test.ts`
 covers a random look never mixing a one-piece with separates; `store/__tests__/harmony.test.ts`
 holds the app's colour score to the service's numbers; `store/__tests__/shopping.test.ts` covers what
-counts for and against a purchase. Most are logic sitting in front of a paid API call or a
+counts for and against a purchase; `store/__tests__/offlineOutfit.test.ts` covers when the on-device rule
+wears a one-piece. Most are logic sitting in front of a paid API call or a
 network round trip, and exactly the kind of thing that breaks quietly. The
 Python service has its own suite; see
 [service/README.md](service/README.md#tests).
@@ -231,6 +232,7 @@ store/__tests__/useWardrobe.test.ts  the migrations for old seed ids and made-up
 store/__tests__/wardrobeSync.test.ts  pull/push degrading to a fallback rather than throwing
 store/__tests__/wardrobeAccounts.test.ts  accounts, offline changes and uploads never lose or mix data
 store/__tests__/shopping.test.ts  what counts for and against a purchase
+store/__tests__/offlineOutfit.test.ts  when the on-device rule wears a one-piece
 jest.setup.js            stands in for the native modules Jest has no device for
 hooks/useDisplayName.ts  Clerk's name for the Style greeting and the Profile heading
 hooks/useGarmentAnalysis.ts  pick, resize and read a garment photo
@@ -372,10 +374,11 @@ reasoning.
 
 **The offline fallback is the weak half, and says so.** `buildLocalOutfit()` in
 the store still runs the old random-within-category rule when the service
-cannot be reached, which is no longer equivalent to what the service does.
-`suggestOutfit()` therefore returns `{ items, styledOffline }` rather than a
-bare array, and Style shows a "Styled offline" note above the look when the
-flag is set. The flag travels with the result instead of living in the store,
+cannot be reached, which is not equivalent to what the service does. It chooses
+between a one-piece and a top and bottom as the service does, but scores
+nothing. `suggestOutfit()` therefore returns `{ items, styledOffline }` rather
+than a bare array, and Style shows a "Styled offline" note above the look when
+the flag is set. The flag travels with the result instead of living in the store,
 so it cannot go stale against the look on screen.
 
 The match checker does the same, through `scoredOffline` on `MatchResult`, but
@@ -665,8 +668,7 @@ Left:
   in" below.
 - **The offline fallback.** `buildLocalOutfit()` is still the original
   random-within-category rule, and is now the last placeholder in the codebase.
-  It says so on screen, which is why it has survived this long. It also ignores
-  dresses, which the service's recommender and Looks both handle.
+  It says so on screen, which is why it has survived this long.
 - **The report.** The written report predates the account sync, Nano Banana
   Pro, Looks and the sign-in lock, and needs those sections.
 

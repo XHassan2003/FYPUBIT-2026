@@ -267,15 +267,26 @@ function pickForCategory(items: WardrobeItem[], category: Category, occasion: Oc
  * service/rules.py is a port of this. If you change one, change the other.
  */
 function buildLocalOutfit(items: WardrobeItem[], occasion: Occasion, includeAccessories: boolean) {
-  const top = pickForCategory(items, "tops", occasion);
-  const bottom = pickForCategory(items, "bottoms", occasion, top?.colorName);
-  const shoes = pickForCategory(items, "shoes", occasion, top?.colorName);
-  const outerwear = Math.random() > 0.5 ? pickForCategory(items, "outerwear", occasion, top?.colorName) : undefined;
-  const accessory = includeAccessories
-    ? pickForCategory(items, "accessories", occasion, top?.colorName)
-    : undefined;
+  const has = (category: Category) => items.some((item) => item.category === category);
 
-  return [top, bottom, shoes, outerwear, accessory].filter((item): item is WardrobeItem => Boolean(item));
+  // A one-piece is an alternative to a top and bottom, not a slot that must be
+  // filled, so as in service/rules.py it has to suit the occasion unless there
+  // is nothing else to wear.
+  const dressSuits = items.some((item) => item.category === "dresses" && item.occasions.includes(occasion));
+  const wearDress = dressSuits
+    ? !(has("tops") && has("bottoms")) || Math.random() < 0.5
+    : has("dresses") && !has("tops") && !has("bottoms");
+
+  const dress = wearDress ? pickForCategory(items, "dresses", occasion) : undefined;
+  const top = wearDress ? undefined : pickForCategory(items, "tops", occasion);
+  // Whatever leads the look is what the rest is matched to.
+  const lead = (dress ?? top)?.colorName;
+  const bottom = wearDress ? undefined : pickForCategory(items, "bottoms", occasion, lead);
+  const shoes = pickForCategory(items, "shoes", occasion, lead);
+  const outerwear = Math.random() > 0.5 ? pickForCategory(items, "outerwear", occasion, lead) : undefined;
+  const accessory = includeAccessories ? pickForCategory(items, "accessories", occasion, lead) : undefined;
+
+  return [dress, top, bottom, shoes, outerwear, accessory].filter((item): item is WardrobeItem => Boolean(item));
 }
 
 /**

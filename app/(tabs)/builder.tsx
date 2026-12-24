@@ -129,10 +129,8 @@ export default function BuilderScreen() {
 
     let answer: WardrobeItem[] | null = null;
     suggestOutfit(occasion, hasAnother ? [main.id] : []).then((result) => {
-      // The on-device fallback cannot style a dress, so shuffle instead.
-      const pieces = result.styledOffline ? shuffleOutfit(items, includeAccessories) : result.items;
       // Keep only what can be worn at once: a coat would take the top's place.
-      answer = pieces.reduce<WardrobeItem[]>((look, piece) => {
+      answer = result.items.reduce<WardrobeItem[]>((look, piece) => {
         const next = toggleInOutfit(look, piece);
         return next.length > look.length ? next : look;
       }, []);
@@ -219,7 +217,7 @@ export default function BuilderScreen() {
 
         {offline ? (
           <Text style={[type.small, styles.tryOnNote]}>
-            The stylist could not be reached, so this one is a random pick.
+            The stylist could not be reached, so this came from the simpler rules on your phone.
           </Text>
         ) : null}
 
