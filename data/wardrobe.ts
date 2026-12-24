@@ -151,31 +151,3 @@ export function shuffleOutfit(
     includeAccessories ? one("accessories") : undefined,
   ].filter((item): item is WardrobeItem => item !== undefined);
 }
-
-// Placeholder colour-pairing rules, not a model. suggestOutfit() leans on this
-// until the real recommender plugs in — see README "Where the real AI plugs in".
-export const colorPairings: Record<string, string[]> = {
-  // `mauve` and `emerald` arrived with the formalwear the seed wardrobe used to
-  // carry. Kept even though the seed is gone: a user's own kameez or sari is
-  // exactly the kind of piece these two names cover, and a colour missing from
-  // this table is not an error — the lookup falls back to an empty list and the
-  // offline suggestion simply stops pairing on it.
-  mauve: ["cream", "stone", "charcoal", "white", "plum"],
-  emerald: ["cream", "gold", "white", "camel", "black"],
-
-  white: ["indigo", "charcoal", "black", "camel", "tan", "olive"],
-  black: ["white", "cream", "camel", "stone", "gold", "grey"],
-  sage: ["cream", "stone", "black", "tan", "white"],
-  cream: ["black", "camel", "plum", "indigo", "brown"],
-  stone: ["black", "denim", "sage", "brown", "white"],
-  indigo: ["white", "cream", "tan", "camel"],
-  charcoal: ["white", "cream", "gold", "black"],
-  olive: ["white", "stone", "tan", "brown"],
-  camel: ["white", "black", "denim", "cream"],
-  denim: ["white", "stone", "tan", "camel"],
-  tan: ["indigo", "white", "olive", "denim"],
-  gold: ["black", "charcoal", "plum"],
-  brown: ["cream", "olive", "stone"],
-  plum: ["cream", "black", "gold", "mauve"],
-  grey: ["black", "white", "sage"],
-};

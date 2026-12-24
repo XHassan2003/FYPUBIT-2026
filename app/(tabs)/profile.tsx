@@ -8,6 +8,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
+import { DnaCard } from "@/components/DnaCard";
 import { GarmentThumb } from "@/components/GarmentThumb";
 import { Screen } from "@/components/Screen";
 import { SectionHeader } from "@/components/SectionHeader";
@@ -40,9 +41,6 @@ const STYLE_TAGS = [
   "Warm neutrals",
   "Bold colour",
 ];
-
-// The swatches down the side of the "not analysed yet" card.
-const TEASER_COLOURS = [colors.gold, colors.sage, colors.plum, colors.forest, colors.sand];
 
 export default function ProfileScreen() {
   const profile = useWardrobe((state) => state.profile);
@@ -175,7 +173,7 @@ export default function ProfileScreen() {
             {displayName}
           </Text>
           <Text style={styles.coverLine}>
-            {season ? `A ${season.name} palette` : "Palette yet to be read"}
+            {season ? `${season.vibe}, ${season.name}` : "Colour vibe yet to be found"}
             {profile.styleTags.length ? ` — ${profile.styleTags.slice(0, 2).join(", ").toLowerCase()}.` : "."}
           </Text>
         </Animated.View>
@@ -242,53 +240,7 @@ export default function ProfileScreen() {
         )}
       </View>
 
-      {/* Colour DNA as a swatch book. */}
-      <View style={styles.section}>
-        <SectionHeader
-          title="Colour DNA"
-          action={season ? "Retake" : undefined}
-          onAction={() => router.push("/color-quiz")}
-        />
-        {season ? (
-          <Animated.View entering={FadeInDown.duration(500)} style={styles.dnaCard}>
-            <View style={styles.dnaHead}>
-              <View style={styles.dnaHeadLeft}>
-                <Text style={[type.eyebrow, styles.onDarkDim]}>Your season</Text>
-                <Text style={styles.dnaSeason}>{season.name}</Text>
-              </View>
-              <Text style={styles.dnaTagline}>{season.tagline}</Text>
-            </View>
-            <View style={styles.dnaPalette}>
-              {season.palette.map((hex) => (
-                <View key={hex} style={[styles.dnaSwatch, { backgroundColor: hex }]}>
-                  <Text style={styles.dnaHex}>{hex.replace("#", "")}</Text>
-                </View>
-              ))}
-            </View>
-          </Animated.View>
-        ) : (
-          <Pressable
-            onPress={() => router.push("/color-quiz")}
-            accessibilityRole="button"
-            style={({ pressed }) => [styles.dnaPrompt, pressed && styles.pressed]}
-          >
-            <View style={styles.dnaPromptCopy}>
-              <Text style={[type.eyebrow, styles.onDarkDim]}>Not analysed yet</Text>
-              <Text style={styles.dnaPromptTitle}>Find the colours</Text>
-              <Text style={[styles.dnaPromptTitle, styles.italic]}>made for you.</Text>
-              <View style={styles.dnaPromptCta}>
-                <Text style={[type.caps, styles.onDark]}>Take the quiz · 4 questions</Text>
-                <Ionicons name="arrow-forward" size={13} color={colors.paper} />
-              </View>
-            </View>
-            <View style={styles.dnaTeaser} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              {TEASER_COLOURS.map((hex) => (
-                <View key={hex} style={[styles.dnaTeaserStripe, { backgroundColor: hex }]} />
-              ))}
-            </View>
-          </Pressable>
-        )}
-      </View>
+      <DnaCard style={styles.dna} />
 
       <View style={styles.section}>
         <SectionHeader title="Style signature" />
@@ -469,37 +421,7 @@ const styles = StyleSheet.create({
   },
   lovedName: { marginTop: 2, fontFamily: fonts.display, fontSize: 14, lineHeight: 18, color: colors.ink },
 
-  dnaCard: { marginTop: spacing.xl, backgroundColor: colors.ink, padding: 20 },
-  dnaHead: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: spacing.lg },
-  dnaHeadLeft: { flexShrink: 1 },
-  dnaSeason: { marginTop: spacing.sm, fontFamily: fonts.display, fontSize: 34, lineHeight: 36, color: colors.paper },
-  dnaTagline: {
-    maxWidth: 150,
-    textAlign: "right",
-    fontFamily: fonts.displayItalic,
-    fontSize: 12,
-    lineHeight: 16,
-    color: paperAlpha.a70,
-  },
-  dnaPalette: { flexDirection: "row", gap: 6, height: 112, marginTop: spacing.xl },
-  dnaSwatch: { flex: 1, justifyContent: "flex-end" },
-  dnaHex: {
-    paddingVertical: 4,
-    textAlign: "center",
-    fontFamily: fonts.medium,
-    fontSize: 7.5,
-    letterSpacing: 0.6,
-    textTransform: "uppercase",
-    color: paperAlpha.a92,
-    backgroundColor: inkAlpha.a40,
-  },
-
-  dnaPrompt: { marginTop: spacing.xl, flexDirection: "row", backgroundColor: colors.ink, overflow: "hidden" },
-  dnaPromptCopy: { flex: 1, paddingHorizontal: 20, paddingVertical: spacing.xl },
-  dnaPromptTitle: { marginTop: spacing.sm, fontFamily: fonts.display, fontSize: 24, lineHeight: 27, color: colors.paper },
-  dnaPromptCta: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.lg },
-  dnaTeaser: { width: 64 },
-  dnaTeaserStripe: { flex: 1 },
+  dna: { marginTop: spacing.xxxl, marginHorizontal: spacing.md },
 
   signatureIntro: { marginTop: spacing.lg },
   tagRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.lg },

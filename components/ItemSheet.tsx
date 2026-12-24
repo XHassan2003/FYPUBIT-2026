@@ -2,18 +2,17 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import Animated, {
-  FadeInDown,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
-import { colors, gutter, inkAlpha, spacing, type } from "@/constants/theme";
+import Animated, { FadeInDown } from "react-native-reanimated";
+import { colors, dna, fonts, gutter, inkAlpha, spacing, type } from "@/constants/theme";
 import { COLOR_SEASONS } from "@/data/colorSeasons";
 import { brandFor } from "@/data/brands";
+import { isLight } from "@/data/harmony";
+import { matchSeason, matchVerdict } from "@/data/seasonMatch";
+import { SWATCHES } from "@/data/swatches";
 import { canTryOn, WardrobeItem } from "@/data/wardrobe";
 import { useTryOn } from "@/store/useTryOn";
-import { MatchResult, useWardrobe } from "@/store/useWardrobe";
+import { useWardrobe } from "@/store/useWardrobe";
+import { Aura } from "./Aura";
 import { Button } from "./Button";
 import { GarmentThumb } from "./GarmentThumb";
 import { Sheet } from "./Sheet";
@@ -24,44 +23,29 @@ interface ItemSheetProps {
   onClose: () => void;
 }
 
-export function ItemSheet({ item, onClose }: ItemSheetProps) {
+export function ItemSheet({ item: opened, onClose }: ItemSheetProps) {
+  // The wardrobe's own copy, so a corrected colour shows here at once.
+  const item = useWardrobe((state) => state.items.find(({ id }) => id === opened?.id)) ?? opened;
   const profile = useWardrobe((state) => state.profile);
-  const matchItemToProfile = useWardrobe((state) => state.matchItemToProfile);
+  const setItemColor = useWardrobe((state) => state.setItemColor);
   const removeItem = useWardrobe((state) => state.removeItem);
   const markBought = useWardrobe((state) => state.markBought);
   const wear = useTryOn((state) => state.wear);
 
-  const [result, setResult] = useState<MatchResult | null>(null);
-  const [checking, setChecking] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
-  const barWidth = useSharedValue(0);
+  const [recolouring, setRecolouring] = useState(false);
 
   useEffect(() => {
-    setResult(null);
-    setChecking(false);
     setConfirmRemove(false);
-    barWidth.value = 0;
-  }, [item?.id, barWidth]);
+    setRecolouring(false);
+  }, [item?.id]);
 
   const season = profile.colorSeason ? COLOR_SEASONS[profile.colorSeason] : undefined;
 
-  // The pause used to be theatre — a 650ms timer over a synchronous lookup.
-  // The scoring is a real round-trip to the service now, so the wait is the
-  // actual wait. It resolves in well under `API_TIMEOUT_MS` either way: the
-  // store falls back to on-device scoring rather than leaving this spinning.
-  const runMatch = async () => {
-    if (!item) return;
-    setChecking(true);
-    try {
-      const next = await matchItemToProfile(item);
-      setResult(next);
-      barWidth.value = withTiming(next.score, { duration: 900 });
-    } finally {
-      setChecking(false);
-    }
-  };
-
-  const barStyle = useAnimatedStyle(() => ({ width: `${barWidth.value}%` }));
+  const match = item && season ? matchSeason(item, season) : null;
+  const verdict = match ? matchVerdict(match.score, item!.category) : undefined;
+  const onAura = { color: season && isLight(season.aura[0]) ? colors.ink : colors.paper };
+  const nearest = match ? [...season!.pops, ...season!.neutrals].find(({ hex }) => hex === match.nearest) : undefined;
 
   return (
     <Sheet open={!!item} onClose={onClose} label="Item details">
@@ -130,93 +114,64 @@ export function ItemSheet({ item, onClose }: ItemSheetProps) {
           <View style={styles.rule} />
 
           <View style={styles.section}>
-            <Text style={[type.eyebrow, styles.ash]}>Colour analysis</Text>
-
             {!season ? (
-              <View style={styles.block}>
-                <Text style={type.h4}>Take the colour quiz to see if this piece belongs to you.</Text>
+              <>
+                <Text style={type.h3}>Is it your colour?</Text>
                 <Text style={[type.body, styles.blockBody]}>
-                  Four questions. We map your undertone, contrast and depth into a seasonal palette.
+                  Take the Colour DNA quiz and every piece you own gets a match score.
                 </Text>
-                <View style={styles.cta}>
-                  <Button
-                    label="Discover your colours"
-                    onPress={() => {
-                      onClose();
-                      router.push("/color-quiz");
-                    }}
-                  />
-                </View>
-              </View>
-            ) : (
-              <View style={styles.block}>
-                <Text style={type.body}>
-                  Measured against <Text style={styles.inkInline}>{season.name}</Text> — {season.tagline.toLowerCase()}.
-                </Text>
-
-                {result ? (
-                  <Animated.View entering={FadeInDown.duration(450)} style={styles.resultCard}>
-                    <View style={styles.resultTop}>
-                      <View style={styles.resultCopy}>
-                        <Text style={[type.eyebrow, styles.ash]}>
-                          {result.isMatch ? "In your palette" : "Off palette"}
-                        </Text>
-                        <Text style={[type.h3, styles.resultHeadline]}>
-                          {result.isMatch ? "This one is yours." : "Wear it with intent."}
-                        </Text>
-                      </View>
-                      {/* No number offline. The verdict still comes from the
-                          season's own colour list, but the percentage there is
-                          a hash of the item's id, and a fabricated figure looks
-                          more authoritative than the real one. */}
-                      {result.scoredOffline ? null : (
-                        <Text style={styles.score}>
-                          {result.score}
-                          <Text style={styles.percent}>%</Text>
-                        </Text>
-                      )}
-                    </View>
-
-                    {result.scoredOffline ? null : (
-                      <View style={styles.barTrack}>
-                        <Animated.View
-                          style={[
-                            styles.barFill,
-                            { backgroundColor: result.isMatch ? colors.forest : colors.ember },
-                            barStyle,
-                          ]}
-                        />
-                      </View>
-                    )}
-
-                    <Text style={[type.small, styles.resultNote]}>
-                      {result.isMatch
-                        ? `${item.colorName} sits inside your season's compatible range.`
-                        : `${item.colorName} falls outside your season — pair it away from the face.`}
-                    </Text>
-
-                    {result.scoredOffline ? (
-                      <View style={styles.offlineNote}>
-                        <Ionicons name="cloud-offline-outline" size={13} color={colors.smoke} />
-                        <Text style={[type.small, styles.offlineNoteLabel]}>
-                          Checked offline. The analyser could not be reached, so this is your
-                          season&apos;s colour list rather than a measurement.
-                        </Text>
-                      </View>
-                    ) : null}
-                  </Animated.View>
-                ) : (
-                  <View style={styles.cta}>
-                    <Button
-                      label={checking ? "Analysing…" : "Check if it matches me"}
-                      onPress={runMatch}
-                      disabled={checking}
-                      icon={<HangerIcon size={14} color={colors.paper} />}
-                    />
+                <Button
+                  label="Find my colours"
+                  style={styles.cta}
+                  onPress={() => {
+                    onClose();
+                    router.push("/color-quiz");
+                  }}
+                />
+              </>
+            ) : match && verdict ? (
+              <Animated.View key={item.color} entering={FadeInDown.duration(450)}>
+                <Aura colors={season.aura} style={styles.match}>
+                  <View>
+                    <Text style={[styles.matchScore, onAura]}>{match.score}%</Text>
+                    <Text style={[styles.matchTitle, onAura]}>{verdict.title}</Text>
                   </View>
-                )}
+                  <View style={styles.compare}>
+                    <View style={[styles.compareDot, { backgroundColor: item.color }]} />
+                    <View style={[styles.compareDot, styles.compareSecond, { backgroundColor: match.nearest }]} />
+                  </View>
+                </Aura>
+                <Text style={styles.matchTip}>{verdict.tip}</Text>
+                <Text style={[type.body, styles.blockBody]}>
+                  This {item.colorName} is closest to {nearest?.name ?? "a neutral"} in your {season.vibe} palette.
+                </Text>
+              </Animated.View>
+            ) : null}
+
+            <Pressable
+              onPress={() => setRecolouring((showing) => !showing)}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.recolour, pressed && styles.pressed]}
+            >
+              <Ionicons name="color-palette-outline" size={15} color={colors.smoke} />
+              <Text style={type.body}>Not {item.colorName}? Fix the colour</Text>
+            </Pressable>
+            {recolouring ? (
+              <View style={styles.swatches}>
+                {SWATCHES.map(({ hex, name }) => (
+                  <Pressable
+                    key={name}
+                    onPress={() => {
+                      setItemColor(item.id, hex, name);
+                      setRecolouring(false);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={name}
+                    style={[styles.swatchPick, { backgroundColor: hex }, item.colorName === name && styles.swatchOn]}
+                  />
+                ))}
               </View>
-            )}
+            ) : null}
           </View>
 
           <View style={styles.rule} />
@@ -273,38 +228,26 @@ const styles = StyleSheet.create({
 
   rule: { height: 1, backgroundColor: inkAlpha.a10, marginTop: spacing.xxl },
   section: { marginTop: spacing.xl },
-  block: { marginTop: spacing.lg },
   blockBody: { marginTop: spacing.sm },
   cta: { marginTop: spacing.xl },
-  inkInline: { color: colors.ink },
 
-  resultCard: {
-    marginTop: spacing.xl,
-    borderWidth: 1,
-    borderColor: inkAlpha.a12,
-    backgroundColor: colors.card,
-    padding: spacing.xl,
-  },
-  resultTop: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
-  resultCopy: { flex: 1, paddingRight: spacing.md },
-  resultHeadline: { marginTop: spacing.sm, fontSize: 22, lineHeight: 26 },
-  score: { fontFamily: type.h1.fontFamily, fontSize: 44, lineHeight: 44, color: colors.ink },
-  percent: { fontSize: 16, lineHeight: 16 },
-  barTrack: { height: 3, backgroundColor: inkAlpha.a8, marginTop: spacing.lg },
-  barFill: { height: "100%" },
-  resultNote: { marginTop: spacing.lg },
-  // Matches the "Styled offline" note on Today: sand, not ember. A result that
-  // arrived by the slower route is a caveat, not a failure.
-  offlineNote: {
+  match: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.sm,
-    marginTop: spacing.lg,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    backgroundColor: colors.sand,
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: spacing.xl,
+    borderRadius: dna.radius,
   },
-  offlineNoteLabel: { flex: 1 },
+  matchScore: { fontFamily: fonts.display, fontSize: 56, lineHeight: 60 },
+  matchTitle: { fontFamily: fonts.displayItalic, fontSize: 24, lineHeight: 30 },
+  compare: { flexDirection: "row" },
+  compareDot: { width: 60, height: 60, borderRadius: 30, borderWidth: 3, borderColor: colors.card },
+  compareSecond: { marginLeft: -18 },
+  matchTip: { marginTop: spacing.lg, fontFamily: fonts.medium, fontSize: 16, lineHeight: 22, color: colors.ink },
+  recolour: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.xl },
+  swatches: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: spacing.lg },
+  swatchPick: { width: 38, height: 38, borderRadius: 19, borderWidth: 1, borderColor: inkAlpha.a15 },
+  swatchOn: { borderWidth: 3, borderColor: colors.ink },
 
   removeRow: { marginTop: spacing.xl },
   removeTrigger: { flexDirection: "row", alignItems: "center", gap: spacing.sm },

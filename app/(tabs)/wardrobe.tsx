@@ -8,8 +8,10 @@ import { ItemSheet } from "@/components/ItemSheet";
 import { ItemTile } from "@/components/ItemTile";
 import { PhotoCard } from "@/components/PhotoCard";
 import { Screen } from "@/components/Screen";
-import { colors, fonts, gutter, inkAlpha, paperAlpha, shadow, spacing, type } from "@/constants/theme";
+import { colors, dna, fonts, gutter, inkAlpha, paperAlpha, shadow, spacing, type } from "@/constants/theme";
 import { BRANDS } from "@/data/brands";
+import { COLOR_SEASONS } from "@/data/colorSeasons";
+import { matchSeason } from "@/data/seasonMatch";
 import { CATEGORIES, Category, isOwned, WardrobeItem } from "@/data/wardrobe";
 import { useWardrobe } from "@/store/useWardrobe";
 
@@ -24,8 +26,10 @@ const RATIOS = [3 / 4, 4 / 5, 1, 3 / 4, 5 / 6, 4 / 5];
 export default function WardrobeScreen() {
   const items = useWardrobe((state) => state.items);
   const removeItem = useWardrobe((state) => state.removeItem);
+  const seasonId = useWardrobe((state) => state.profile.colorSeason);
+  const season = seasonId ? COLOR_SEASONS[seasonId] : undefined;
 
-  const [filter, setFilter] = useState<Category | "all" | "favourites" | "brands">("all");
+  const [filter, setFilter] = useState<Category | "all" | "favourites" | "brands" | "mine">("all");
   const [activeItem, setActiveItem] = useState<WardrobeItem | null>(null);
   const [pendingRemoval, setPendingRemoval] = useState<WardrobeItem | null>(null);
 
@@ -46,8 +50,16 @@ export default function WardrobeScreen() {
     if (filter === "all") return owned;
     if (filter === "favourites") return items.filter((item) => item.favorite);
     if (filter === "brands") return items.filter((item) => item.wanted);
+    if (filter === "mine") {
+      if (!season) return [];
+      return items
+        .map((item) => ({ item, match: matchSeason(item, season) }))
+        .filter(({ match }) => match?.isMatch)
+        .sort((a, b) => b.match!.score - a.match!.score)
+        .map(({ item }) => item);
+    }
     return owned.filter((item) => item.category === filter);
-  }, [items, owned, filter]);
+  }, [items, owned, filter, season]);
 
   // Alternate down the list so each column stays roughly the same height.
   const columns = useMemo(() => {
@@ -155,6 +167,18 @@ export default function WardrobeScreen() {
             onPress={() => setFilter("favourites")}
             icon={<Ionicons name="heart" size={11} color={filter === "favourites" ? colors.paper : colors.ember} />}
           />
+          <Chip
+            label="My colours"
+            selected={filter === "mine"}
+            onPress={() => setFilter("mine")}
+            icon={
+              <View style={styles.mineDots}>
+                {(season?.pops.slice(0, 3).map(({ hex }) => hex) ?? dna.teaser).map((hex) => (
+                  <View key={hex} style={[styles.mineDot, { backgroundColor: hex }]} />
+                ))}
+              </View>
+            }
+          />
           <Chip label="From brands" selected={filter === "brands"} onPress={() => setFilter("brands")} />
           {CATEGORIES.map((category) => (
             <Chip
@@ -176,6 +200,19 @@ export default function WardrobeScreen() {
           message="Tap the heart on a piece and it will be kept here."
           actionLabel="Show all pieces"
           onAction={() => setFilter("all")}
+        />
+      ) : filtered.length === 0 && filter === "mine" ? (
+        <EmptyState
+          style={styles.empty}
+          image={EMPTY_IMAGE}
+          title={season ? "None in your colours yet" : "Find your colours first"}
+          message={
+            season
+              ? `Nothing here is ${season.vibe} yet. ${season.pops[0].name} would be a good start.`
+              : "Take the Colour DNA quiz and every piece here gets a match score."
+          }
+          actionLabel={season ? "See my colours" : "Take the quiz"}
+          onAction={() => router.push(season ? "/color-dna" : "/color-quiz")}
         />
       ) : filtered.length === 0 && filter === "brands" ? (
         <EmptyState
@@ -229,6 +266,8 @@ const styles = StyleSheet.create({
 
   filterBar: { backgroundColor: paperAlpha.a95 },
   filterRow: { flexDirection: "row", gap: spacing.sm, paddingHorizontal: gutter, paddingVertical: spacing.md },
+  mineDots: { flexDirection: "row", gap: 2 },
+  mineDot: { width: 7, height: 7, borderRadius: 4 },
   filterRule: { height: 1, backgroundColor: inkAlpha.a8 },
 
   empty: { marginTop: spacing.xl },

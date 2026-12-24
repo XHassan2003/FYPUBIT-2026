@@ -67,6 +67,7 @@ function RootNavigator() {
             presentation and nothing else. */}
         <Stack.Screen name="add-item" options={{ presentation: "modal" }} />
         <Stack.Screen name="color-quiz" options={{ presentation: "modal" }} />
+        <Stack.Screen name="color-dna" options={{ presentation: "modal" }} />
         <Stack.Screen name="saved-looks" options={{ presentation: "modal" }} />
         <Stack.Screen name="measurements" options={{ presentation: "modal" }} />
         <Stack.Screen name="shop" options={{ presentation: "modal" }} />

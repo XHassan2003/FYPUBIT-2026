@@ -22,7 +22,8 @@ import { PhotoAnalysis } from "@/components/PhotoAnalysis";
 import { Screen } from "@/components/Screen";
 import { colors, fonts, gradients, gutter, inkAlpha, paperAlpha, spacing, type } from "@/constants/theme";
 import { COLOR_SEASONS } from "@/data/colorSeasons";
-import { judgePurchase, Reason, SeasonFit, Verdict } from "@/data/shopping";
+import { matchSeason } from "@/data/seasonMatch";
+import { judgePurchase, Reason, Verdict } from "@/data/shopping";
 import { SWATCHES } from "@/data/swatches";
 import { CATEGORIES, Category, isOwned, Occasion, WardrobeItem } from "@/data/wardrobe";
 import { useGarmentAnalysis } from "@/hooks/useGarmentAnalysis";
@@ -145,7 +146,6 @@ export default function ShopScreen() {
   const items = useMemo(() => saved.filter(isOwned), [saved]);
   const profile = useWardrobe((state) => state.profile);
   const addItem = useWardrobe((state) => state.addItem);
-  const matchItemToProfile = useWardrobe((state) => state.matchItemToProfile);
   const tryCandidate = useTryOn((state) => state.tryCandidate);
   const { analyse, analysing, error, clearError } = useGarmentAnalysis();
   const insets = useSafeAreaInsets();
@@ -160,7 +160,6 @@ export default function ShopScreen() {
   const [known, setKnown] = useState({ category: false, color: false });
   const identified = known.category && known.color;
   const [correcting, setCorrecting] = useState(false);
-  const [measured, setMeasured] = useState<{ color: string; fit: SeasonFit | null }>();
   const [denied, setDenied] = useState<string>();
   /** `before` keeps the piece from being compared with itself once it is bought. */
   const [bought, setBought] = useState<{ item: WardrobeItem; before: WardrobeItem[] }>();
@@ -253,36 +252,9 @@ export default function ShopScreen() {
     setKnown((previous) => ({ ...previous, [field]: true }));
   };
 
-  useEffect(() => {
-    if (!identified || !season) return;
-    let current = true;
-    void matchItemToProfile({
-      id: "shop-candidate",
-      name: swatch.name,
-      category,
-      color: swatch.hex,
-      colorName: swatch.name,
-      occasions: [],
-    }).then((match) => {
-      // The on-device score is a placeholder, not a measurement: leave it out.
-      if (current) {
-        setMeasured({
-          color: swatch.hex,
-          fit: match.scoredOffline ? null : { isMatch: match.isMatch, score: match.score },
-        });
-      }
-    });
-    return () => {
-      current = false;
-    };
-  }, [identified, season, category, swatch, matchItemToProfile]);
-
-  // Nothing is said until the colour has been measured, so a verdict never
-  // appears and then changes its mind.
-  const measuring = !!season && measured?.color !== swatch.hex;
-  const fit = season && measured?.color === swatch.hex ? measured.fit : null;
+  const fit = season ? matchSeason({ color: swatch.hex, colorName: swatch.name }, season) : null;
   const judgement =
-    stage === "review" && identified && !measuring ? judgePurchase(piece, bought?.before ?? items, fit) : null;
+    stage === "review" && identified ? judgePurchase(piece, bought?.before ?? items, fit) : null;
   const verdict = judgement ? VERDICTS[judgement.verdict] : undefined;
 
   const buy = () => {
@@ -513,10 +485,6 @@ export default function ShopScreen() {
             </Animated.View>
           ) : null}
 
-          {identified && measuring ? (
-            <Text style={[type.small, styles.gutter, styles.checking]}>Checking the colour…</Text>
-          ) : null}
-
           {judgement && verdict ? (
             <>
               <Animated.View
@@ -578,10 +546,6 @@ export default function ShopScreen() {
                   </Text>
                   <Ionicons name="arrow-forward" size={14} color={colors.ink} />
                 </Pressable>
-              ) : !fit ? (
-                <Text style={[type.small, styles.gutter, styles.checking]}>
-                  The colour was not checked: the service could not be reached.
-                </Text>
               ) : null}
 
               {judgement.goesWith.length > 0 ? (
@@ -787,7 +751,6 @@ const styles = StyleSheet.create({
   swatchFrame: { padding: 3, borderRadius: 999, borderWidth: 1, borderColor: "transparent" },
   swatchFrameActive: { borderColor: colors.ink },
   swatch: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: inkAlpha.a15 },
-  checking: { marginTop: spacing.xl, color: colors.ash },
 
   verdict: { marginTop: spacing.xl, marginHorizontal: gutter, padding: spacing.xl },
   verdictHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },

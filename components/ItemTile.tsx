@@ -3,9 +3,12 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { colors, gradients, inkAlpha, paperAlpha, spacing, type } from "@/constants/theme";
+import { COLOR_SEASONS } from "@/data/colorSeasons";
+import { matchSeason } from "@/data/seasonMatch";
 import { WardrobeItem } from "@/data/wardrobe";
 import { useWardrobe } from "@/store/useWardrobe";
 import { GarmentThumb } from "./GarmentThumb";
+import { MatchBadge } from "./MatchBadge";
 
 interface ItemTileProps {
   item: WardrobeItem;
@@ -20,6 +23,9 @@ interface ItemTileProps {
 
 export function ItemTile({ item, index = 0, ratio = 0.75, onPress, onLongPress, selected }: ItemTileProps) {
   const toggleFavorite = useWardrobe((state) => state.toggleFavorite);
+  const seasonId = useWardrobe((state) => state.profile.colorSeason);
+  const season = seasonId ? COLOR_SEASONS[seasonId] : undefined;
+  const match = season ? matchSeason(item, season) : null;
 
   return (
     <Animated.View
@@ -32,6 +38,10 @@ export function ItemTile({ item, index = 0, ratio = 0.75, onPress, onLongPress, 
             <View style={[styles.frame, selected && styles.frameSelected]}>
               <GarmentThumb item={item} style={[styles.thumb, { aspectRatio: ratio }]} />
               <LinearGradient colors={gradients.thumbShade} style={styles.shade} pointerEvents="none" />
+              {/* Only the good news: a low score is one tap away, in the item's sheet. */}
+              {season && match?.isMatch ? (
+                <MatchBadge score={match.score} season={season} style={styles.match} />
+              ) : null}
             </View>
 
             <View style={styles.info}>
@@ -78,6 +88,7 @@ const styles = StyleSheet.create({
   frameSelected: { borderColor: colors.ink },
   thumb: { width: "100%" },
   shade: { position: "absolute", left: 0, right: 0, bottom: 0, height: 64 },
+  match: { position: "absolute", left: 10, bottom: 10 },
   info: { paddingTop: spacing.md },
   brand: { color: colors.ash },
   name: { marginTop: 6 },

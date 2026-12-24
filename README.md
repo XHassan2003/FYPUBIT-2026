@@ -1,7 +1,7 @@
 # AI Personal Stylist
 
 Two halves. A React Native app — five tabs (Home, Wardrobe, Try-on, Looks,
-Profile), six modals (Add Piece, Colour Quiz, Saved Looks, Measurements, Shopping Assistant, Explore), the stylist chat sheet and
+Profile), seven modals (Add Piece, Colour Quiz, Colour DNA, Saved Looks, Measurements, Shopping Assistant, Explore), the stylist chat sheet and
 the virtual try-on flow, all reading from one shared store, behind Clerk sign-in
 with email or Google. And a Python
 service behind it at nine endpoints: it reads a garment out of a photograph,
@@ -157,7 +157,7 @@ npm test
 ```
 
 `npm test` is Jest, through the `jest-expo` preset so React Native and Expo
-modules resolve the way they do on a device. Eleven suites:
+modules resolve the way they do on a device. Twelve suites:
 `store/__tests__/useTryOn.test.ts` covers the photo check on step three of the
 try-on flow; `store/__tests__/tryOnSession.test.ts` covers a try-on being
 cleared when the account changes; `store/__tests__/useWardrobe.test.ts` covers
@@ -170,7 +170,8 @@ covers a random look never mixing a one-piece with separates; `store/__tests__/h
 holds the app's colour score to the service's numbers; `store/__tests__/shopping.test.ts` covers what
 counts for and against a purchase; `store/__tests__/offlineOutfit.test.ts` covers when the on-device rule
 wears a one-piece; `store/__tests__/explore.test.ts` covers reading a product off a shop's page
-and keeping unbought pieces out of the styling. Most are logic sitting in front of a paid API call or a
+and keeping unbought pieces out of the styling; `data/__tests__/colorDna.test.ts` runs every
+possible set of quiz answers and holds the season match to the service's numbers. Most are logic sitting in front of a paid API call or a
 network round trip, and exactly the kind of thing that breaks quietly. The
 Python service has its own suite; see
 [service/README.md](service/README.md#tests).
@@ -205,7 +206,8 @@ app/(tabs)/tryon.tsx     Try-on   — the raised middle button's landing: hero, 
 app/(tabs)/builder.tsx   Looks    — occasion, Style me, the look as a collage, a row per category, Saved looks
 app/(tabs)/profile.tsx   Profile  — magazine cover, stats, most loved, Colour DNA, style signature, fit card
 app/add-item.tsx         Add Piece modal  — photo picker, category, colour, occasions
-app/color-quiz.tsx       Colour Quiz modal — four questions, seasonal palette result
+app/color-quiz.tsx       Colour Quiz modal — seven taps, colours held up to a selfie
+app/color-dna.tsx        Colour DNA modal — your type, its colours tried on, share card, matching pieces
 app/saved-looks.tsx      Saved Looks modal — every saved look, try it on again or delete it
 app/measurements.tsx     Measurements modal — edit height, chest, waist, hips, shoe size
 app/chat.tsx             Stylist chat sheet — slides up over any screen, drag down to close
@@ -215,14 +217,16 @@ app/explore.tsx          Explore modal — a brand's own website in the app, wit
 constants/theme.ts       colours, type scale, spacing — the ONLY place for hexes
 constants/api.ts         the recommendation service's address and timeout
 constants/auth.ts        the Clerk key, and Clerk errors turned into readable text
-data/wardrobe.ts         Category/Occasion/WardrobeItem, try-on body-slot rules, colour-pairing table
+data/wardrobe.ts         Category/Occasion/WardrobeItem, try-on body-slot rules
 data/myWardrobe.ts       placeholder for the bulk-import tool's output — not currently wired in
-data/colorSeasons.ts     four seasonal palettes, the quiz questions, computeSeason()
+data/colorSeasons.ts     the twelve seasons, the quiz questions, computeSeason()
+data/seasonMatch.ts      CIEDE2000 on the phone: how well a colour suits a season
 data/shopping.ts         the buy / think twice / skip rules behind the Shopping Assistant
 data/brands.ts           the shops Explore opens; adding one is one entry here
 data/product.ts          reads the product on a shop's page when Save is tapped
-store/useWardrobe.ts     zustand + persist — items, outfits, profile, suggestOutfit(), matchItemToProfile()
+store/useWardrobe.ts     zustand + persist — items, outfits, profile, suggestOutfit()
 store/useTryOn.ts        the try-on in progress — shared by Home and the flow, not persisted
+store/useSelfie.ts       the face colours are held up to; memory only, never saved or sent
 store/useChat.ts         the conversation with the stylist, not persisted
 store/useStylistButton.ts  where the floating chat button was dragged to, remembered on the phone
 store/useOnboarding.ts   whether this phone has seen the introduction
@@ -252,7 +256,11 @@ components/StylistButton.tsx    the floating stylist bubble; tap to chat, drag i
 components/StylistChat.tsx      the conversation inside the sheet: prompts, look cards, try on and save
 components/StylistMark.tsx      the chat icon in a circle, used by the bubble and the chat
 components/Sheet.tsx            bottom sheet with drag-to-dismiss
-components/ItemSheet.tsx        garment detail + colour match checker, built on Sheet
+components/Aura.tsx             the Colour DNA glow
+components/DnaCard.tsx          the way into Colour DNA, on Home and Profile
+components/MatchBadge.tsx       "94% you", on wardrobe tiles and saved looks
+components/ShareDna.tsx         the story-sized card, drawn as SVG and shared as a picture
+components/ItemSheet.tsx        garment detail, colour match and colour correction, built on Sheet
 components/ItemTile.tsx         masonry tile with favourite toggle
 components/PhotoCard.tsx        a photo with a title over it, as a button — the tiles on Wardrobe and Try-on
 components/BrandTile.tsx        a shop's logo in a square, on Explore
@@ -382,35 +390,28 @@ those terms. See [service/README.md](service/README.md) for the weights and the
 reasoning.
 
 **The offline fallback is the weak half, and says so.** `buildLocalOutfit()` in
-the store still runs the old random-within-category rule when the service
-cannot be reached, which is not equivalent to what the service does. It chooses
+the store picks at random within each category, among colours that go with the lead
+piece, when the service cannot be reached, which is not equivalent to what the service does. It chooses
 between a one-piece and a top and bottom as the service does, but scores
 nothing. `suggestOutfit()` therefore returns `{ items, styledOffline }` rather
 than a bare array, and Style shows a "Styled offline" note above the look when
 the flag is set. The flag travels with the result instead of living in the store,
 so it cannot go stale against the look on screen.
 
-The match checker does the same, through `scoredOffline` on `MatchResult`, but
-it goes further: offline it shows **no percentage at all**. The in-or-out
-verdict there is still real — it comes from the season's own list of colour
-names — but the number is `pseudoScore()`, a hash of the item's id, and a
-fabricated figure reads as more authoritative than a measured one. So the
-verdict stays, the number and its bar are hidden, and a note says why.
+**The colour match is measured on the phone.** `data/seasonMatch.ts` converts a
+garment and the season's palette to CIE Lab and takes the CIEDE2000 distance to the
+nearest colour, so every tile, saved look and shop scan has its score at once, offline
+included. It is a port of `score_item_against_season` in `service/color.py`, which the
+recommender uses, and the tests hold the two to the same numbers. `/match` still
+answers but the app no longer calls it. The season travels with `/recommend` rather
+than being duplicated in Python, so `data/colorSeasons.ts` stays the only definition
+of the palettes. See [service/README.md](service/README.md) for how the score is
+derived — it is the part of this project most worth being able to explain out loud.
 
-`matchItemToProfile()` is **wired too**, and unlike `/recommend` the thing behind
-it is not a placeholder. It POSTs the garment and the user's season to `/match`,
-where `service/color.py` converts both to CIE Lab and measures the CIEDE2000
-distance to the nearest colour in the palette. Same fallback contract as
-`suggestOutfit()`: unreachable or slow, and it scores on-device instead.
-
-The season travels in the request rather than being duplicated in Python, so
-`data/colorSeasons.ts` stays the only definition of the palettes. See
-[service/README.md](service/README.md) for how the score is derived — it is the
-part of this project most worth being able to explain out loud.
-
-What that replaced is worth knowing, because the fallback still does it: the old
-score was `pseudoScore()`, a hash of the item's id scaled into a flattering
-range. Stable per garment, and entirely meaningless.
+**The season is a nearest-point rule.** Each answer moves you along cool to warm, light
+to deep and soft to bright; each of the twelve seasons is a point on the same three
+scales, and the nearest wins. The first quiz scored hair and eye colour instead, and
+black hair with dark eyes came out as winter whatever else was answered.
 
 **Photo analysis is wired too**, through Gemini rather than the OpenCV and YOLO
 the project eventually wants. Pick a photo in Add Piece and the form fills
@@ -540,12 +541,12 @@ caller: they need `CLERK_JWKS_URL` and `CLERK_ISSUER`, but not the database.
 
 Done:
 
-- The five tabs, six modals, the stylist chat and the try-on flow, wired to the shared store
+- The five tabs, seven modals, the stylist chat and the try-on flow, wired to the shared store
 - **A Shopping Assistant.** "Should I buy this?" at the top of Wardrobe takes a photo of an item
   in a shop and says whether the colour suits your season, which of your pieces it
   goes with, and whether you already own one of the same kind and colour, then
   gives a verdict. Gemini only reads the photo; the advice is calculated
-  (`data/shopping.ts`, `/match`). You can try the item on before buying, or add it
+  (`data/shopping.ts`, `data/seasonMatch.ts`). You can try the item on before buying, or add it
   to the wardrobe after. Checked in a browser with stand-in service replies; not
   yet tried on a phone.
 - **Explore brands.** Opens a brand's own website inside the app: Khaadi, Outfitters, J.,
@@ -600,12 +601,15 @@ Done:
   overloaded or silent it tries another, and the app waits up to 60s for it,
   rather than failing on a busy moment. The chat does not wait on a slow model:
   after 4 s it asks another as well and takes the first answer.
-- The colour analysis feature — quiz, seasonal palettes, per-item match checker
+- **Colour DNA.** Seven taps, with colours held up to a selfie that never leaves the phone,
+  place you in one of the twelve professional seasons, each with a name worth posting. Its page lets you try
+  the colours on, and shares a story-sized card. Wardrobe pieces, saved brand pieces and
+  saved looks carry a match score, and My colours sorts by it. Checked in a browser; the
+  selfie and the share picture are not yet confirmed on a phone
 - Full design system and eighteen shared components
 - Email and Google sign-in, both verified on a device
-- Real colour matching — CIEDE2000 in CIE Lab, served from `/match`, and checked
-  end-to-end from a device: the same garment scores differently against two
-  seasons, which the old hashed score could not do
+- Real colour matching — CIEDE2000 in CIE Lab, measured on the phone and held
+  by tests to the service's figures
 - Outfit selection by scoring rather than sampling — harmony, season and
   occasion, served from `/recommend`
 - Garment photo analysis through Gemini, checked against real photographs: a
@@ -628,7 +632,7 @@ Done:
   account's wardrobe and photos persist independent of whether this machine
   is even on. (The API layer that reads and writes them is a separate
   question — see "Left".) Wired and covered by both test suites (249 passing
-  in `service/`, 83 in the app), and **verified end to end on a physical
+  in `service/`, 111 in the app), and **verified end to end on a physical
   device in Expo Go**: signed in,
   added a garment with its own photo, and watched both the item and the
   uploaded photo show up in Supabase's table editor and Storage browser —
@@ -834,8 +838,9 @@ not rechecked since the move to 58.
   preferences. Say "rule-based, but measured" rather than letting it be heard
   as "AI".
 - The seasonal palettes themselves are still authored by hand. The scoring
-  against them is measured, but which six colours make up "True Winter" is a
-  designer's list, not an analysis.
+  against them is measured, but which colours make up "True Winter" is a
+  designer's list, and the quiz goes by what people say about themselves: nothing
+  reads the selfie.
 - **The synced photo bucket is public.** `service/storage.py` uploads garment
   photos to a public Supabase Storage bucket with an unguessable uuid4
   filename — nothing enforces that only the owner can view one, only that a

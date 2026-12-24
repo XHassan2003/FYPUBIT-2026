@@ -11,8 +11,10 @@ const CONTRAST_PLATEAU = 40;
 const HUE_WEIGHT = 0.65;
 const CONTRAST_WEIGHT = 0.35;
 
-/** Lightness, chroma and hue angle (CIE LCh, D65), or null if not a hex colour. */
-function toLch(hex: string) {
+export type Lab = [lightness: number, a: number, b: number];
+
+/** CIE Lab (D65), or null if not a hex colour. */
+export function toLab(hex: string): Lab | null {
   let value = hex.trim().replace(/^#/, "");
   if (value.length === 3) value = value.replace(/./g, "$&$&");
   if (!/^[0-9a-f]{6}$/i.test(value)) return null;
@@ -27,10 +29,16 @@ function toLch(hex: string) {
   const fy = pivot(0.2126729 * r + 0.7151522 * g + 0.072175 * b);
   const fz = pivot((0.0193339 * r + 0.119192 * g + 0.9503041 * b) / 1.08883);
 
-  const labA = 500 * (fx - fy);
-  const labB = 200 * (fy - fz);
+  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+}
+
+/** Lightness, chroma and hue angle, or null if not a hex colour. */
+function toLch(hex: string) {
+  const lab = toLab(hex);
+  if (!lab) return null;
+  const [lightness, labA, labB] = lab;
   return {
-    lightness: 116 * fy - 16,
+    lightness,
     chroma: Math.hypot(labA, labB),
     hue: ((Math.atan2(labB, labA) * 180) / Math.PI + 360) % 360,
   };
@@ -47,6 +55,9 @@ function hueTerm(a: number, b: number) {
   if (apart < 150) return 0.25 + (0.65 * (apart - 120)) / 30;
   return 0.9;
 }
+
+/** Whether dark lettering reads better than light on a colour. */
+export const isLight = (hex: string) => (toLab(hex)?.[0] ?? 0) > 55;
 
 /** 0-100 for two colours, or null if either cannot be read. */
 export function harmonyScore(hexA: string, hexB: string): number | null {

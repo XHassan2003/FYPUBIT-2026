@@ -7,8 +7,11 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { GarmentThumb } from "@/components/GarmentThumb";
+import { MatchBadge } from "@/components/MatchBadge";
 import { Screen } from "@/components/Screen";
 import { colors, gutter, inkAlpha, spacing, type } from "@/constants/theme";
+import { COLOR_SEASONS } from "@/data/colorSeasons";
+import { matchLook } from "@/data/seasonMatch";
 import { canTryOn, WardrobeItem } from "@/data/wardrobe";
 import { useTryOn } from "@/store/useTryOn";
 import { Outfit, useWardrobe } from "@/store/useWardrobe";
@@ -103,6 +106,9 @@ interface LookProps {
 function Look({ outfit, pieces, onTryOn, onRemove }: LookProps) {
   // The picture is a file on the phone that took it, so it may not load elsewhere.
   const [missing, setMissing] = useState(false);
+  const seasonId = useWardrobe((state) => state.profile.colorSeason);
+  const season = seasonId ? COLOR_SEASONS[seasonId] : undefined;
+  const score = season ? matchLook(pieces, season) : null;
   const saved = new Date(outfit.createdAt).toLocaleDateString(undefined, {
     day: "numeric",
     month: "short",
@@ -114,6 +120,7 @@ function Look({ outfit, pieces, onTryOn, onRemove }: LookProps) {
       <Text style={[type.eyebrow, styles.ash]}>
         {outfit.occasion} · {saved}
       </Text>
+      {season && score !== null ? <MatchBadge score={score} season={season} style={styles.match} /> : null}
 
       {outfit.previewImage && !missing ? (
         <Image
@@ -172,6 +179,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: inkAlpha.a10,
   },
+  match: { marginTop: spacing.md },
   preview: { marginTop: spacing.lg, height: 320, width: "100%", backgroundColor: colors.sand },
   gone: { marginTop: spacing.lg },
   pieces: { flexDirection: "row", gap: spacing.md, marginTop: spacing.lg },

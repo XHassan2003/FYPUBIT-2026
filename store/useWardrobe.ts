@@ -2,8 +2,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { ANALYSIS_TIMEOUT_MS, API_BASE_URL, API_TIMEOUT_MS, TRY_ON_TIMEOUT_MS } from "@/constants/api";
-import { CATEGORIES, Category, isOwned, OCCASIONS, Occasion, WardrobeItem, colorPairings } from "@/data/wardrobe";
+import { CATEGORIES, Category, isOwned, OCCASIONS, Occasion, WardrobeItem } from "@/data/wardrobe";
 import { COLOR_SEASONS, ColorSeason, SeasonId } from "@/data/colorSeasons";
+import { harmonyScore } from "@/data/harmony";
 import { SWATCHES } from "@/data/swatches";
 import { authHeaders } from "./authToken";
 import { same } from "./wardrobeMerge";
@@ -145,25 +146,6 @@ export interface OutfitSuggestion {
   styledOffline: boolean;
 }
 
-export interface MatchResult {
-  isMatch: boolean;
-  score: number;
-  /**
-   * The service's workings: the CIEDE2000 distance to the closest colour in the
-   * season's palette, and which colour that was. Absent when the score came
-   * from the on-device fallback, which has no distance to report.
-   */
-  deltaE?: number;
-  nearestColor?: string;
-  /**
-   * True when the analyser could not be reached. The number that comes back
-   * then is `pseudoScore()` — a hash of the item's id, not a measurement — so
-   * this is the difference between a result and a placeholder wearing its
-   * clothes. The UI has to say which one it is showing.
-   */
-  scoredOffline: boolean;
-}
-
 /** What an account owns, and exactly what GET and PUT /wardrobe carry. */
 export interface WardrobeBlob {
   items: WardrobeItem[];
@@ -222,6 +204,8 @@ interface WardrobeState {
   toggleFavorite: (id: string) => void;
   /** A piece saved from a brand has been bought, so it joins the wardrobe proper. */
   markBought: (id: string) => void;
+  /** Put right a colour the photo was misread as. */
+  setItemColor: (id: string, color: string, colorName: string) => void;
   saveOutfit: (itemIds: string[], occasion: Occasion, previewImage?: string) => void;
   removeOutfit: (id: string) => void;
   /** `exclude` holds back pieces by id, so a second ask can differ from the first. */
@@ -231,7 +215,6 @@ interface WardrobeState {
   setColorSeason: (season: SeasonId) => void;
   /** `undefined` removes the cover photo. */
   setAvatarUri: (uri: string | undefined) => void;
-  matchItemToProfile: (item: WardrobeItem) => Promise<MatchResult>;
   analyseGarment: (imageBase64: string, mimeType: string) => Promise<AnalysisOutcome>;
   generateTryOn: (
     personBase64: string,
@@ -240,13 +223,8 @@ interface WardrobeState {
   ) => Promise<TryOnOutcome>;
 }
 
-// Deterministic pseudo-score so the same item always shows the same match
-// percentage, without needing a real model yet.
-function pseudoScore(seed: string, min: number, max: number) {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
-  return min + (hash % (max - min + 1));
-}
+/** The "Works well" line in harmonyVerdict. */
+const GOES_WITH = 65;
 
 function pickForCategory(items: WardrobeItem[], category: Category, occasion: Occasion, anchorColor?: string) {
   const inCategory = items.filter((item) => item.category === category && item.occasions.includes(occasion));
@@ -254,16 +232,15 @@ function pickForCategory(items: WardrobeItem[], category: Category, occasion: Oc
   if (pool.length === 0) return undefined;
 
   if (anchorColor) {
-    const compatible = colorPairings[anchorColor] ?? [];
-    const matched = pool.filter((item) => compatible.includes(item.colorName));
+    const matched = pool.filter((item) => (harmonyScore(anchorColor, item.color) ?? 0) >= GOES_WITH);
     if (matched.length > 0) return matched[Math.floor(Math.random() * matched.length)];
   }
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
 /**
- * On-device styling: the naive colour-pairing rule the app shipped with. Kept as
- * the fallback for when the recommendation service cannot be reached, so a dead
+ * On-device styling: a random piece per slot whose colour sits well with the
+ * lead piece. Kept as the fallback for when the recommendation service cannot be reached, so a dead
  * laptop or a dropped network degrades the suggestion instead of breaking it.
  *
  * service/rules.py is a port of this. If you change one, change the other.
@@ -282,7 +259,7 @@ function buildLocalOutfit(items: WardrobeItem[], occasion: Occasion, includeAcce
   const dress = wearDress ? pickForCategory(items, "dresses", occasion) : undefined;
   const top = wearDress ? undefined : pickForCategory(items, "tops", occasion);
   // Whatever leads the look is what the rest is matched to.
-  const lead = (dress ?? top)?.colorName;
+  const lead = (dress ?? top)?.color;
   const bottom = wearDress ? undefined : pickForCategory(items, "bottoms", occasion, lead);
   const shoes = pickForCategory(items, "shoes", occasion, lead);
   const outerwear = Math.random() > 0.5 ? pickForCategory(items, "outerwear", occasion, lead) : undefined;
@@ -347,46 +324,6 @@ async function fetchOutfit(
     if (!Array.isArray(data)) throw new Error("Recommender returned an unexpected shape");
 
     return data as WardrobeItem[];
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-/**
- * Ask the service to score a garment against the user's season. Throws if it is
- * unreachable or slow, exactly like fetchOutfit — the caller falls back.
- *
- * The season travels with the request rather than living on the Python side, so
- * data/colorSeasons.ts stays the only definition of the palettes.
- */
-async function fetchMatch(item: WardrobeItem, season: ColorSeason): Promise<MatchResult> {
-  if (!API_BASE_URL) throw new Error("No recommender address configured");
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
-
-  try {
-    const response = await fetch(`${API_BASE_URL}/match`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ item, season: seasonPayload(season) }),
-      signal: controller.signal,
-    });
-
-    if (!response.ok) throw new Error(`Matcher responded ${response.status}`);
-
-    const data = await response.json();
-    if (typeof data?.isMatch !== "boolean" || typeof data?.score !== "number") {
-      throw new Error("Matcher returned an unexpected shape");
-    }
-
-    return {
-      isMatch: data.isMatch,
-      score: data.score,
-      deltaE: typeof data.deltaE === "number" ? data.deltaE : undefined,
-      nearestColor: typeof data.nearestColor === "string" ? data.nearestColor : undefined,
-      scoredOffline: false,
-    };
   } finally {
     clearTimeout(timeout);
   }
@@ -532,26 +469,6 @@ async function fetchTryOn(
 }
 
 /**
- * The pre-service scoring, kept as the fallback. It only ever compared colour
- * names against a hardcoded list and dressed the result up with a hash of the
- * item id, so treat the number it returns as decoration — the real one comes
- * from the service.
- */
-function localMatch(
-  item: WardrobeItem,
-  season: ColorSeason | undefined
-): Omit<MatchResult, "scoredOffline"> {
-  if (!season) return { isMatch: false, score: pseudoScore(item.id, 45, 65) };
-
-  const isMatch = season.compatibleColorNames.includes(item.colorName);
-  const score = isMatch
-    ? pseudoScore(item.id + season.id, 84, 98)
-    : pseudoScore(item.id + season.id, 38, 63);
-
-  return { isMatch, score };
-}
-
-/**
  * Strip every id a seeded demo item has ever used from a persisted wardrobe.
  *
  * Exported so it can be tested directly against a fake persisted state,
@@ -603,6 +520,11 @@ export const useWardrobe = create<WardrobeState>()(
       markBought: (id) =>
         set((state) => ({
           items: state.items.map((item) => (item.id === id ? { ...item, wanted: undefined } : item)),
+        })),
+
+      setItemColor: (id, color, colorName) =>
+        set((state) => ({
+          items: state.items.map((item) => (item.id === id ? { ...item, color, colorName } : item)),
         })),
 
       saveOutfit: (itemIds, occasion, previewImage) =>
@@ -657,26 +579,6 @@ export const useWardrobe = create<WardrobeState>()(
         set((state) => ({
           profile: { ...state.profile, avatarUri: uri },
         })),
-
-      // Wired to the service, which measures the garment against the season's
-      // palette in CIE Lab. The local rule is only the fallback for when it
-      // cannot be reached.
-      matchItemToProfile: async (item) => {
-        const { profile } = get();
-        const season = profile.colorSeason ? COLOR_SEASONS[profile.colorSeason] : undefined;
-
-        // No quiz result means no palette to measure against, so there is
-        // nothing for the service to do either. Not an offline result — the
-        // sheet gates this behind the quiz and never asks in the first place.
-        if (!season) return { ...localMatch(item, undefined), scoredOffline: false };
-
-        try {
-          return await fetchMatch(item, season);
-        } catch (error) {
-          console.warn("[stylist] matcher unavailable, scoring on-device instead:", error);
-          return { ...localMatch(item, season), scoredOffline: true };
-        }
-      },
 
       // No fallback: reading a photograph is the one thing the device cannot
       // do for itself. A failure is reported so the form can say so and the

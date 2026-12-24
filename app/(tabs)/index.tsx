@@ -15,11 +15,11 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { Chip } from "@/components/Chip";
+import { DnaCard } from "@/components/DnaCard";
 import { GarmentThumb } from "@/components/GarmentThumb";
 import { Screen } from "@/components/Screen";
 import { SectionHeader } from "@/components/SectionHeader";
 import { colors, gradients, gutter, inkAlpha, spacing, type } from "@/constants/theme";
-import { COLOR_SEASONS } from "@/data/colorSeasons";
 import { isOwned, OCCASIONS, Occasion, WardrobeItem } from "@/data/wardrobe";
 import { useDisplayName } from "@/hooks/useDisplayName";
 import { useWardrobe } from "@/store/useWardrobe";
@@ -104,8 +104,6 @@ export default function HomeScreen() {
     ],
     [items.length, outfits.length, profile.styleTags.length]
   );
-
-  const season = profile.colorSeason ? COLOR_SEASONS[profile.colorSeason] : undefined;
 
   const handleSuggest = async (next: Occasion) => {
     setOccasion(next);
@@ -214,36 +212,7 @@ export default function HomeScreen() {
         )}
       </View>
 
-      <Pressable
-        onPress={() => router.push("/color-quiz")}
-        style={({ pressed }) => [styles.dnaBlock, pressed && styles.dnaPressed]}
-      >
-        <Text style={[type.eyebrow, styles.dnaEyebrow]}>Colour DNA</Text>
-        {season ? (
-          <>
-            <Text style={[type.h2, styles.dnaTitle]}>{season.name}</Text>
-            <Text style={[type.small, styles.dnaBody]}>{season.tagline}</Text>
-            <View style={styles.paletteRow}>
-              {season.palette.map((hex) => (
-                <View key={hex} style={[styles.paletteSwatch, { backgroundColor: hex }]} />
-              ))}
-            </View>
-          </>
-        ) : (
-          <>
-            <Text style={[type.h2, styles.dnaTitle, styles.dnaHeadline]}>
-              Find the colours that were made for you.
-            </Text>
-            <Text style={[type.small, styles.dnaBody]}>
-              A four-question analysis maps your undertone and contrast to a seasonal palette.
-            </Text>
-          </>
-        )}
-        <View style={styles.dnaCta}>
-          <Text style={[type.caps, styles.dnaCtaLabel]}>{season ? "Retake the analysis" : "Begin the quiz"}</Text>
-          <Ionicons name="arrow-forward" size={13} color={colors.paper} />
-        </View>
-      </Pressable>
+      <DnaCard style={styles.dna} />
 
       <View style={[styles.gutter, styles.statsSection]}>
         <SectionHeader title="At a glance" />
@@ -341,16 +310,7 @@ const styles = StyleSheet.create({
   lookBrand: { marginTop: 10 },
   lookName: { marginTop: spacing.xs },
 
-  dnaBlock: { marginTop: spacing.xxxl, backgroundColor: colors.ink, paddingHorizontal: gutter, paddingVertical: spacing.xxl },
-  dnaPressed: { opacity: 0.92 },
-  dnaEyebrow: { color: "rgba(243, 240, 234, 0.5)" },
-  dnaTitle: { marginTop: spacing.md, color: colors.paper },
-  dnaHeadline: { fontSize: 28, lineHeight: 31, maxWidth: 280 },
-  dnaBody: { marginTop: 6, color: "rgba(243, 240, 234, 0.6)", maxWidth: 300 },
-  paletteRow: { flexDirection: "row", marginTop: spacing.xl },
-  paletteSwatch: { flex: 1, height: 32 },
-  dnaCta: { flexDirection: "row", alignItems: "center", gap: spacing.sm, marginTop: spacing.xl },
-  dnaCtaLabel: { color: colors.paper, letterSpacing: 2 },
+  dna: { marginTop: spacing.xxxl, marginHorizontal: spacing.md },
 
   statsSection: { marginTop: spacing.xxxl },
   statsRow: { flexDirection: "row", marginTop: spacing.xl },

@@ -102,6 +102,15 @@ export const chatRadii = {
   pill: 999,
 };
 
+// Colour DNA only: the one loud corner of the app, so its cards are round and
+// its grounds are colour rather than paper.
+export const dna = {
+  radius: 24,
+  pill: 999,
+  /** The glow before the quiz has been taken. */
+  teaser: ["#2A1245", "#FF3D77", "#FFB52E"] as [string, string, string],
+};
+
 // A single soft lift, used only where a surface genuinely floats (the sheet,
 // the avatar, the wardrobe confirm card).
 export const shadow = {
