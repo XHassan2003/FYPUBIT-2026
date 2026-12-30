@@ -375,6 +375,15 @@ def _prompt(garments: list[dict]) -> str:
         "Leave any clothing that is not being replaced as it is. Do not add anything else. "
         "Return one photograph of one person, not a collage."
     )
+    # Without this a loose garment tends to come out tailored to the body.
+    lines.append(
+        "Keep each item's own cut and fit, as its picture and its name show it. Baggy, "
+        "oversized, wide-leg and relaxed clothes stay that loose: the extra width, dropped "
+        "shoulders, long sleeves and stacked hems are part of the item. Do not slim, taper, "
+        "shorten or tuck in anything to make it follow the body. Slim and fitted items stay "
+        "fitted. A loose item may cover more of the body and background than the clothing "
+        "it replaces."
+    )
     if any(garment["category"] == "accessories" for garment in garments):
         lines.append(
             "An accessory may cover part of the face, hair or clothing, as it would in "

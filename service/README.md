@@ -262,7 +262,8 @@ multi-process service would keep the count in the database instead.
 `tryon.py`. The model is **Nano Banana 3** (`google/nano-banana-3/edit`) on fal,
 a general image editing model. The wearer's photo and one picture per piece go in
 a single call, with a prompt that numbers the pictures, says what each replaces,
-and asks for everything else to be left alone. The output shape is matched to the
+asks for each item to keep its own fit (baggy stays baggy), and asks for
+everything else to be left alone. The output shape is matched to the
 wearer's photo, the resolution is 2K (fal bills by tokens; the first two real
 try-ons cost $0.073 each), and `sync_mode` returns the picture in the response so
 fal does not keep it in its request history. It redraws the whole image,
@@ -527,7 +528,7 @@ stable. See `db.py`, `db_models.py`.
 pytest
 ```
 
-From this folder, with the dev dependencies installed. 243 tests in under half a
+From this folder, with the dev dependencies installed. 244 tests in under half a
 minute — there is no reason not to run them before pushing.
 `tests/test_wardrobe.py` runs against an in-memory SQLite database, not
 Supabase, so the suite needs no `DATABASE_URL` and spends nothing.

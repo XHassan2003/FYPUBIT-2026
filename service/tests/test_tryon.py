@@ -382,6 +382,18 @@ def test_a_whole_outfit_with_shoes_is_one_call(monkeypatch):
     assert result == {"image": "bG9vaw==", "mimeType": "image/jpeg"}
 
 
+def test_the_prompt_asks_for_each_items_own_fit(monkeypatch):
+    """Baggy jeans and oversized shirts must not come back tailored."""
+    calls = capture(monkeypatch)
+
+    generate_try_on(FAKE, "image/jpeg", [garment("Baggy Jeans", "bottoms")])
+
+    prompt = calls[0][1]["prompt"]
+    assert 'called "Baggy Jeans"' in prompt
+    assert "oversized" in prompt and "stay that loose" in prompt
+    assert "fitted items stay fitted" in prompt
+
+
 def test_shoes_go_with_a_one_piece(monkeypatch):
     calls = capture(monkeypatch)
 
