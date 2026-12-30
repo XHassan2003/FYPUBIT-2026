@@ -44,17 +44,16 @@ import { useWardrobe } from "./useWardrobe";
  * `resolveAssetSource` to ask, so calling it there fails as this module loads.
  *
  * Its own file rather than the `today-hero.jpg` this used to point at, and the
- * reason is the model. What it wants of the *person* photograph is **one
+ * reason is the model. What works best for the *person* photograph is **one
  * person, head to foot, front on, against a plain background, not already
  * wearing something bulky.** `today-hero.jpg` is an editorial crop — the
  * subject small in a lot of empty wall, cut off at the chest, in a heavy coat.
- * Tried against it under CatVTON, an Oxford shirt came back as a shapeless
- * drape with the hand smeared; the same shirt on this photograph came back
- * clean, in 11 seconds rather than 64.
+ * Tried against it with an earlier try-on model, an Oxford shirt came back as a
+ * shapeless drape with the hand smeared; the same shirt on this photograph came
+ * back clean.
  *
- * Those requirements survived the move to FASHN v1.6. What FASHN relaxed is the
- * *garment* side — it accepts a photograph of someone wearing the item, not
- * only a flat-lay — which is a different image and not this one.
+ * These are about the person. A garment picture may be a flat-lay or show
+ * someone wearing the item.
  *
  * So: if you ever swap this image, keep those four properties. It is not a
  * question of taste, and a prettier photograph that breaks them makes the whole
@@ -75,21 +74,14 @@ export const TRY_ON_DEMO_PHOTO: string =
  * and detail, and a full-size phone photo would make the upload slow before the
  * model had started.
  *
- * Raised from 768 with the move to FASHN v1.6, which renders at 864x1296 and is
- * specifically meant to keep garment text and print. Feeding it a reference
- * narrower than its own output would throw away the thing being paid for.
+ * Raised from 768 so that garment text and print survive to be copied.
  */
 const GARMENT_EDGE = 864;
 
 /**
- * The person is the subject and gets more pixels — and under FASHN v1.6 this
- * number does more than that: **it decides the resolution of the result.**
- *
- * fal documents the model as rendering at a fixed 864x1296. Measured, it
- * matches the person image instead: a 1024-wide photograph came back
- * 1024x1280, twice. So raising this raises the output, and lowering it lowers
- * it. Left at 1024 because that is already above what fal claims and the upload
- * has to cross a phone network.
+ * The person is the subject and gets more pixels. The size of the result is set
+ * by the service (2K); this is how much of the wearer the model has to work
+ * from, held at 1024 because the upload has to cross a phone network.
  */
 const PERSON_EDGE = 1024;
 

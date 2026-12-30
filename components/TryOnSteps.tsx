@@ -40,17 +40,15 @@ const STEP_INDEX: Record<Step, number> = { photo: 0, item: 1, confirm: 2, genera
 /**
  * Not styling advice — these are the model's requirements, in plain words.
  *
- * Try-on models want a catalogue shot of the wearer: one person, head to foot,
+ * The model does best with a catalogue shot of the wearer: one person, head to foot,
  * front on, plain background, in ordinary close-fitting clothes. A photo outside
  * that gives the model a poor read of the body, and that is what turns a shirt
  * into a shapeless smear. It is not a subtle effect — the same garment on a good
  * photo and a bad one produced a clean result in 11 seconds and a ruined one
  * in 64.
  *
- * These are about the photograph of *you*, and they did not change when the
- * model moved to FASHN v1.6. What FASHN relaxed is the garment side: a picture
- * of someone else wearing the item now works as a reference, where before it
- * had to be a flat-lay. That is a different image and none of these apply to it.
+ * These are about the photograph of *you*. A picture of a garment may be a
+ * flat-lay or show someone else wearing it, and none of these apply to it.
  *
  * Ordered by how much each actually changes the outcome, so someone who reads
  * only the first two still gets most of the benefit. The last is ordinary photo

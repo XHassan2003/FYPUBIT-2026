@@ -46,9 +46,7 @@ const STAGE_MS = 7000;
  * How many ticks before the wait is admitted to be a long one — about 45
  * seconds. A clean photograph comes back in roughly ten, so by here the model is
  * labouring over something it cannot read easily, and saying so beats a frozen
- * line of copy. The service logs the same judgement at 30s (SLOW_GENERATION_S);
- * this one is later because a user watching a spinner needs more patience than
- * a log file does.
+ * line of copy.
  */
 const SLOW_AFTER_TICKS = 7;
 

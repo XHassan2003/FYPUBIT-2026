@@ -42,9 +42,7 @@ export const OCCASIONS: Occasion[] = ["work", "casual", "date night", "workout",
  * The categories virtual try-on can wear: clothes, shoes and an accessory.
  *
  * `BODY_SLOTS` in service/tryon.py is the same list on the other side, and
- * refuses anything missing from it before a generation is paid for. Shoes and
- * accessories need the Nano Banana engine there; the older FASHN engine cannot
- * fit them.
+ * refuses anything missing from it before a generation is paid for.
  *
  * Kept here rather than only in the service so the picker never offers a piece
  * the model will refuse.

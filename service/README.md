@@ -239,8 +239,7 @@ explains why rather than the phone timing out on silence. Both are generous on
 purpose: giving up does not cancel the job, which keeps running on fal and is
 billed either way, so a tight ceiling spends the money and discards the result.
 
-Nano Banana answers with a JPEG and FASHN with a PNG. The app reads `mimeType`
-rather than assuming.
+The model is asked for a JPEG, and the app reads `mimeType` rather than assuming.
 
 **Each account can start 5 try-ons in any 24 hours** (`limits.py`), because every
 one is billed and signing in stops strangers but not one account running up the
@@ -259,175 +258,52 @@ multi-process service would keep the count in the database instead.
 
 ### How the try-on works
 
-`tryon.py`. `ENGINE` picks between two models on fal.
+`tryon.py`. The model is **Nano Banana 3** (`google/nano-banana-3/edit`) on fal,
+a general image editing model. The wearer's photo and one picture per piece go in
+a single call, with a prompt that numbers the pictures, says what each replaces,
+and asks for everything else to be left alone. The output shape is matched to the
+wearer's photo, the resolution is 2K (fal bills by tokens; the first two real
+try-ons cost $0.073 each), and `sync_mode` returns the picture in the response so
+fal does not keep it in its request history. It redraws the whole image,
+so the same face is asked for rather than guaranteed. The terminal logs what each
+try-on cost.
 
-**In use: Nano Banana 3** (`google/nano-banana-3/edit`), a general image
-editing model. The wearer's photo and one picture per piece go in a single call,
-with a prompt that numbers the pictures, says what each replaces, and asks for
-everything else to be left alone. The output shape is matched to the wearer's
-photo, the resolution is 2K (fal bills by tokens, so about $0.06 for the
-picture; 1K is about $0.04), and `sync_mode` returns the
-picture in the response so fal does not keep it in its request history. It
-redraws the whole image, so the same face is asked for rather than guaranteed.
+**Hosted, not local.** One HTTPS call, no GPU, no CUDA. The trade is a
+per-generation cost and a network dependency.
 
-**Switchable: FASHN Virtual Try-On v1.6** (`fal-ai/fashn/tryon/v1.6`,
-`ENGINE = "fashn"`). Everything from here to the end of this section describes
-FASHN. It cannot fit shoes or accessories, and they are refused before anything
-is spent.
+**What is refused before a request is sent**, so it costs nothing:
+
+- Two pieces for the same part of the body, such as a shirt and a coat. A cap,
+  glasses and a bag count as different places and can be worn together.
+- A one-piece (a shalwar kameez, a kurta, a sari, a lehenga, a dress) with a top
+  or a bottom. Shoes and accessories go with it.
+- An unknown category, rather than guessing where it goes. The app knows the same
+  list (`TRY_ON_CATEGORIES` in `data/wardrobe.ts`), so the picker does not offer
+  a piece that would be refused.
+
+**The wearer's photograph matters most.** Use one person, head to foot, front
+on, against a plain background, not already in something bulky.
+`TRY_ON_DEMO_PHOTO` in `store/useTryOn.ts` follows this deliberately; read the
+comment there before swapping that image.
+
+**Images go up as data URIs** rather than being uploaded to storage first, so the
+photograph of the user is not left sitting in a bucket. If the model ever answers
+with a link instead, the service downloads it and hands the app the bytes, so the
+link never reaches the phone.
 
 ### Why this model, and what it replaced
 
-Three models have held this endpoint, and each swap fixed a specific failure.
+Each swap fixed a specific problem:
 
-**Gemini** composed a new photograph from references — plausible rather than
-accurate, and faces drifted, because nothing in the method required the output
-to contain the same person as the input.
-
-**CatVTON** ([ICLR 2025](https://arxiv.org/abs/2407.15886)) fixed that by
-treating try-on as inpainting: only the masked garment region is regenerated, so
-face, hair, pose and background survive untouched. A real try-on model and a
-large step up. Two things kept biting:
-
-- It wants the garment as a **flat product shot**. Handed a photograph of a
-  *person wearing* the item it has to separate garment from wearer first, and
-  the result came back smeared. That ruled out most garment pictures on the
-  internet, and it is why the South Asian formalwear in the seed wardrobe read
-  worse than the hanger-shot shirts beside it.
-- 768x1024, and fine detail did not survive — an Oxford shirt came back the
-  right colour and shape with no collar and no buttons.
-
-**FASHN v1.6** targets both. It is trained to preserve garment text and print,
-and it takes a `garment_photo_type` control that accepts **on-model photographs
-as well as flat-lay** ones. That second point is the reason for the swap: a
-garment picture from a retailer's site or a search result now works as a
-reference, instead of only clothes photographed on a hanger.
-
-Measured on the same lilac shalwar kameez — an editorial photo of a model
-wearing it, the exact case CatVTON was worst at:
-
-| | CatVTON | FASHN v1.6 |
-| --- | --- | --- |
-| result | shapeless drape, hand smeared | correct colour, embroidery legible, full-length one-piece |
-| time | 64s | 19s |
-| output | 768x1024 | 1024x1280 |
-
-**⚠️ The documented output size is wrong.** fal says 864x1296. Measured, two
-runs against a 1024-wide person photograph both returned **1024x1280** — the
-person image's own size. The output tracks the input, so `PERSON_EDGE` in
-`store/useTryOn.ts` is what actually sets the resolution. The lever is on the
-app side, not here.
-
-**Hosted, not local.** One HTTPS call, no GPU, no CUDA. The trade is a
-per-generation cost and a network dependency, which is the trade this endpoint
-already made with Gemini, so nothing about the deployment changed.
-
-### The knobs that are set, and why
-
-| argument | value | reasoning |
-| --- | --- | --- |
-| `mode` | `quality` | fal defaults to `balanced`. Accuracy is the reason for being on this model at all, so the slower path is the point. Drop to `balanced` if generations feel long; `performance` gives up most of what was gained. |
-| `garment_photo_type` | `auto` | Both kinds are in play and the app cannot tell them apart — the seed mixes hanger shots with editorial photos, imported clothes are flat-lays, and anything saved off a shop's site is on a model. Pinning either value would ruin the other half. |
-| `category` | from the wardrobe | FASHN offers `auto`, which infers from the image. Deliberately unused: the wardrobe already *knows* what each piece is, and letting the model re-guess trades a fact for a prediction that is wrong expensively and silently. |
-| `output_format` | `png` | Lossless. The point of this model is that fine detail survives; re-encoding to JPEG would spend the quality just paid for. |
-
-### Whole outfits, by chaining
-
-A top **and** a bottom, which the model cannot do in one call. Two passes: the
-bottom half first, then the top, with the first pass's output becoming the
-second pass's person. The intermediate travels as fal's own URL rather than
-being downloaded and re-uploaded — it is already on their CDN.
-
-Bottoms first is not arbitrary. The last pass is drawn freshest, and at the
-waist the top overlaps the bottom; running tops last lets a shirt fall over a
-waistband instead of having trousers drawn on top of a placed shirt.
-
-**This reverses an earlier decision.** Under CatVTON chaining was rejected
-outright — its output was rough enough that feeding it back in compounded every
-artifact. FASHN's is clean enough to survive the round trip, which is what makes
-it viable now and did not before.
-
-**Measured, on the same photograph:**
-
-| outfit | time | result |
-| --- | --- | --- |
-| plain polo + tailored trousers | 45s | both garments clean, nothing bled |
-| dip-dye shirt + jeans | 57s | the shirt's print ran down the legs |
-| the same, `segmentation_free` off | 46s | worse — the trousers became a skirt |
-
-The variable is the garment, not the chaining. A loud all-over print gives pass
-two something to smear, and because pass two's canvas *is* pass one's output,
-nothing downstream can correct it — errors accumulate rather than average out.
-Ordinary clothes chain fine.
-
-`segmentation_free` was tried at `false` on exactly that reasoning: an explicit
-mask should confine each pass to its own half. It did not, and cost shape
-accuracy as well, so it is left at fal's default. Recorded so nobody spends the
-same two generations rediscovering it.
-
-**Two passes are two generations**, billed and waited for. The confirm step says
-so before the user spends it.
-
-**What it cannot do**, all enforced before a request is sent:
-
-- **One garment per body region.** A shirt and a coat both want the upper body,
-  and FASHN has one upper-body category — the second pass would paint over the
-  first and the generation spent on it would vanish. A one-piece cannot be
-  combined at all, since it already covers what a pair of trousers wants.
-- **Clothes only, in three categories.** Shoes, bags and jewellery are not
-  categories it has, so there is no setting that would make it try.
-  `FASHN_CATEGORIES` is a whitelist:
-
-  | wardrobe category | FASHN `category` |
-  | --- | --- |
-  | `tops` | `tops` |
-  | `bottoms` | `bottoms` |
-  | `dresses` | `one-pieces` — one pass over the whole body |
-  | `outerwear` | `tops` — **see the regression below** |
-  | `shoes`, `accessories` | *refused* |
-
-  `dresses` covers anything worn as a single piece from shoulder to hem — a
-  shalwar kameez, a kurta, a sari, a lehenga, a western dress. `one-pieces` is
-  not a nicety: mapping one of these to `tops` fits the upper half of the
-  garment and leaves the wearer's own trousers showing underneath.
-
-- **⚠️ No outerwear category, and this is a regression.** CatVTON had an `outer`
-  cloth type that layered a coat *over* what the person already wore. FASHN has
-  three categories and none of them is outerwear, so a coat maps to `tops` and
-  **replaces** the top instead of going over it. It is the only thing this swap
-  made worse, and it is worth knowing before demoing a blazer over a shirt and
-  wondering where the shirt went.
-
-  An unknown category is refused too rather than defaulted to `upper`, which
-  would put trousers on someone's chest — and finding that out costs a
-  generation. The app knows the same list (`TRY_ON_CATEGORIES` in
-  `data/wardrobe.ts`) so the picker never offers a piece that would be
-  refused; the service's check is the backstop, not the only line of defence.
-
-**The input photograph decides the result**, more than any setting here. This
-was measured, not guessed — the same Oxford Shirt, the same model, the same
-code, two photographs:
-
-| person photo | time | result |
-| --- | --- | --- |
-| editorial crop — subject small in frame, chest-up, heavy coat | 64s | shapeless drape, hand smeared, no collar |
-| studio shot — full length, front on, plain wall, fitted top | 11s | clean white top, face/hair/trousers/shoes/background all intact |
-
-The rule is whatever VITON-HD and DressCode look like: **one person, head to
-foot, front on, plain background, not already in something bulky.** Break it and
-the human parser produces a poor mask, and a poor mask is what turns a shirt
-into a blob. `TRY_ON_DEMO_PHOTO` in `store/useTryOn.ts` obeys it deliberately —
-read the comment there before swapping that image for a prettier one.
-
-Even at its best, **fine garment detail does not survive**: colour and
-silhouette transfer, collars and buttons do not. That is worth being straight
-about — "see how it looks on you", not "see how it fits".
-
-**Images go up as data URIs** rather than being uploaded to storage first. That
-is two fewer round trips, two fewer things to fail, and the user's photograph is
-not left sitting in a bucket. The result comes back as a public URL, which the
-service **downloads and re-encodes** rather than passing through: the app
-already writes base64 straight to a file, and an unauthenticated link to a
-photograph of the user is better not leaving this process.
+1. **Gemini** composed a new photograph from references: plausible rather than
+   accurate, and faces drifted.
+2. **CatVTON** ([ICLR 2025](https://arxiv.org/abs/2407.15886)) repainted only the
+   garment area, but needed flat product shots and lost fine detail.
+3. **A dedicated try-on model** (FASHN) kept detail and accepted photos of people
+   wearing the item, but could not fit shoes or accessories and needed one paid
+   pass per garment.
+4. **Nano Banana Pro** put a whole outfit on in one call, at $0.15 a picture.
+5. **Nano Banana 3** does the same at about half the price.
 
 ### How the photo is read
 
@@ -721,7 +597,7 @@ no log line means the app never reached you.
 main.py                  FastAPI app, CORS, lifespan, the nine endpoints
 chat.py                  the stylist chat — Gemini, answering from the wardrobe it is sent
 vision.py                garment photo analysis — Gemini, then our own colour snapping
-tryon.py                 virtual try-on — FASHN v1.6, hosted on fal
+tryon.py                 virtual try-on — Nano Banana 3, hosted on fal
 errors.py                the three failure types, and reading a status off any provider
 models.py                request/response shapes; camelCase aliases for the RN client
 rules.py                 outfit assembly — shortlist, score, choose
@@ -774,7 +650,7 @@ so swapping the model later is a change to `vision.py` alone. When OpenCV and
 YOLO land they replace `analyse_garment`; nothing else moves.
 
 **Virtual try-on is done**, on Nano Banana 3. See "How the try-on works" above
-for why, and for how to go back to FASHN.
+for why this model.
 
 Swapping the model has stayed a change to `tryon.py`, as this section predicts:
 the request the app sends is the same for both engines. Shoes and accessories
