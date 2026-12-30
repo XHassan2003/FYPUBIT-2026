@@ -66,19 +66,19 @@ export function canTryOn(item: WardrobeItem): boolean {
 }
 
 /** Which part of the body a garment occupies. */
-export type BodySlot = "upper" | "lower" | "whole" | "feet" | "head" | "face" | "extra";
+export type BodySlot = "upper" | "layer" | "lower" | "whole" | "feet" | "head" | "face" | "extra";
 
 /**
  * The rule for what can be worn together, mirroring `BODY_SLOTS` in
  * service/tryon.py.
  *
- * `tops` and `outerwear` share a slot: one upper-body piece at a time.
+ * `outerwear` is a layer of its own, worn over a top or a one-piece.
  * Accessories are told apart by name (see `bodySlot`), so a cap, glasses and
  * one other accessory can be worn together.
  */
 export const BODY_SLOTS: Record<TryOnCategory, BodySlot> = {
   tops: "upper",
-  outerwear: "upper",
+  outerwear: "layer",
   bottoms: "lower",
   dresses: "whole",
   shoes: "feet",
@@ -107,7 +107,8 @@ export function bodySlot(item: WardrobeItem): BodySlot | undefined {
  *
  * - tapping a selected piece removes it
  * - a piece replaces anything already filling its part of the body
- * - a one-piece takes the place of a top and a bottom; shoes go with either
+ * - a one-piece takes the place of a top and a bottom; shoes and a jacket go
+ *   with either
  *
  * Returns a new array; never mutates.
  */

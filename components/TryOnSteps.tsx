@@ -221,7 +221,7 @@ function describeOutfit(selected: WardrobeItem[]): string {
     return bodySlot(only) === "whole" ? `${only.name} — a whole look` : only.name;
   }
   // Ordered for reading, head to foot, whatever order they were tapped in.
-  return (["head", "face", "whole", "upper", "lower", "feet", "extra"] as const)
+  return (["head", "face", "whole", "upper", "layer", "lower", "feet", "extra"] as const)
     .map((slot) => selected.find((piece) => bodySlot(piece) === slot)?.name)
     .filter(Boolean)
     .join(" + ");
@@ -244,8 +244,8 @@ export function ItemStep({
         <Text style={[type.h1, styles.stepTitle]}>Choose your</Text>
         <Text style={[type.heroItalic, styles.stepTitleItalic]}>look.</Text>
         <Text style={[type.body, styles.stepBlurb]}>
-          Your own clothes, and anything you saved from a brand. Pick a top, a bottom, shoes and
-          accessories (a cap, glasses, a bag), or a single piece on its own.
+          Your own clothes, and anything you saved from a brand. Pick a top, a jacket over it,
+          a bottom, shoes and accessories (a cap, glasses, a bag), or a single piece on its own.
         </Text>
       </View>
 

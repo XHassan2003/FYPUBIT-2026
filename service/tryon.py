@@ -54,7 +54,7 @@ ROLES = {
         "lungi or shalwar), keeping its own drape, folds and length"
     ),
     "dresses": "a one-piece outfit they will wear, replacing both their top and their bottoms",
-    "outerwear": "the jacket or coat they will wear over their upper body",
+    "outerwear": "the jacket, coat or waistcoat they will wear as their outer layer",
     "shoes": "the shoes they will wear, as a pair, replacing whatever is on their feet",
     "accessories": (
         "an accessory they will add, placed where that kind of item is normally worn: "
@@ -63,16 +63,16 @@ ROLES = {
     ),
 }
 
-# A full outfit: a bottom, a top, shoes and three accessories (head, face and
-# one other).
-MAX_GARMENTS = 6
+# A full outfit: a bottom, a top, a jacket, shoes and three accessories (head,
+# face and one other).
+MAX_GARMENTS = 7
 
 # Which part of the body a piece occupies, for deciding what can be worn
-# together. Keyed by the app's own categories: a coat and a shirt are different
-# categories that both want the upper body.
+# together. Keyed by the app's own categories. Outerwear is a layer of its own,
+# worn over a top or a one-piece.
 BODY_SLOTS = {
     "tops": "upper",
-    "outerwear": "upper",
+    "outerwear": "layer",
     "bottoms": "lower",
     # Covers both halves at once, which is why it cannot be combined with
     # anything: a kameez and a pair of trousers is not a two-piece outfit, it is
@@ -93,7 +93,7 @@ EYEWEAR = re.compile(
 
 # The order the pictures are numbered in the prompt: lower body first, so the
 # same outfit is always described the same way.
-SLOT_ORDER = ["lower", "upper", "whole", "feet", "head", "face", "extra"]
+SLOT_ORDER = ["lower", "upper", "whole", "layer", "feet", "head", "face", "extra"]
 
 # A ceiling for a queue that never drains, not a target. It sits inside the app's
 # own budget (TRY_ON_TIMEOUT_MS) so the service is the one that gives up first
@@ -162,7 +162,8 @@ def _ordered_outfit(garments: list[dict]) -> list[dict]:
     just a wrong one, paid for, with nothing raising to say so:
 
     - **One garment per part of the body.** Two tops cannot both be seen, so one
-      would be paid for and not shown. A coat counts as a top.
+      would be paid for and not shown. A jacket is not a second top: it goes
+      over one.
     - **A one-piece is worn alone.** A kameez already covers the body a pair of
       trousers wants, so the two cannot both survive.
     """
@@ -320,7 +321,7 @@ def generate_try_on(
 
     if len(garments) > MAX_GARMENTS:
         raise VisionFailed(
-            f"Try-on fits {MAX_GARMENTS} pieces at most — a top, a bottom, "
+            f"Try-on fits {MAX_GARMENTS} pieces at most — a top, a jacket, a bottom, "
             "shoes and three accessories."
         )
 
@@ -384,6 +385,12 @@ def _prompt(garments: list[dict]) -> str:
         "fitted. A loose item may cover more of the body and background than the clothing "
         "it replaces."
     )
+    slots = {_slot(garment) for garment in garments}
+    if "layer" in slots and slots & {"upper", "whole"}:
+        lines.append(
+            "Put the outer layer on over the other item, which stays on underneath and must "
+            "still be seen. Wear a jacket or coat open unless it is a kind worn closed."
+        )
     if any(garment["category"] == "accessories" for garment in garments):
         lines.append(
             "An accessory may cover part of the face, hair or clothing, as it would in "

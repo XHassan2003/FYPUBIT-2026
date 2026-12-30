@@ -61,13 +61,13 @@ def test_more_pieces_than_an_outfit_has_are_refused_before_spending_anything():
         generate_try_on(
             FAKE,
             "image/jpeg",
-            [garment(category=c) for c in ("tops", "bottoms", "shoes", "outerwear")]
+            [garment(category=c) for c in ("tops", "bottoms", "shoes", "outerwear", "dresses")]
             + [garment(name, "accessories") for name in ("Cap", "Glasses", "Bag")],
         )
 
 
 def test_two_pieces_for_the_same_part_of_the_body_are_refused():
-    """A shirt and a coat both want the upper body.
+    """Two jackets both want the outer layer.
 
     Both cannot be seen, so one would be paid for and missing. Nothing raises
     when that happens — an image comes back, wrong — which is exactly why it is
@@ -75,8 +75,35 @@ def test_two_pieces_for_the_same_part_of_the_body_are_refused():
     """
     with pytest.raises(VisionFailed, match="same part of the outfit"):
         generate_try_on(
-            FAKE, "image/jpeg", [garment(category="tops"), garment(category="outerwear")]
+            FAKE,
+            "image/jpeg",
+            [garment("Denim Jacket", "outerwear"), garment("Wool Coat", "outerwear")],
         )
+
+
+@pytest.mark.parametrize("under", ["tops", "dresses"])
+def test_a_jacket_goes_on_over_a_top_or_a_one_piece(monkeypatch, under):
+    calls = capture(monkeypatch)
+
+    generate_try_on(
+        FAKE,
+        "image/jpeg",
+        [garment("Bomber Jacket", "outerwear"), garment("Underneath", under)],
+    )
+
+    prompt = calls[0][1]["prompt"]
+    # The inner item is described first, and told to stay on.
+    assert 'Image 2 (called "Underneath")' in prompt
+    assert 'Image 3 (called "Bomber Jacket")' in prompt
+    assert "stays on underneath" in prompt
+
+
+def test_a_jacket_on_its_own_has_nothing_to_go_over(monkeypatch):
+    calls = capture(monkeypatch)
+
+    generate_try_on(FAKE, "image/jpeg", [garment("Bomber Jacket", "outerwear")])
+
+    assert "stays on underneath" not in calls[0][1]["prompt"]
 
 
 def test_a_one_piece_garment_cannot_be_worn_with_separates():

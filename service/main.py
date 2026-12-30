@@ -225,7 +225,7 @@ def try_on(request: TryOnRequest, user_id: str = Depends(get_current_user_id)) -
     so the app gives it a much longer budget and says what it is doing while it
     waits.
 
-    `garments` is up to six pieces: a top, a bottom, shoes and accessories for
+    `garments` is up to seven pieces: a top, a bottom, shoes and accessories for
     the head, the face and one other place. A
     piece the model cannot wear is refused before anything is spent.
 

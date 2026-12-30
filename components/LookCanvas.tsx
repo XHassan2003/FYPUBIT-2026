@@ -36,6 +36,12 @@ const FRAMES: Record<Category, Frame> = {
 // Shoes move across when a one-piece takes the left side.
 const SHOES_BESIDE_DRESS: Frame = { left: "55%", top: "52%", width: "40%", height: "30%", tilt: 4, layer: 3 };
 
+// A jacket is worn over something, so the two prints sit side by side.
+const TOP_BESIDE_JACKET: Frame = { left: "3%", top: "9%", width: "33%", height: "34%", tilt: -5, layer: 2 };
+const JACKET_OVER_TOP: Frame = { left: "31%", top: "14%", width: "33%", height: "34%", tilt: 3, layer: 3 };
+const DRESS_BESIDE_JACKET: Frame = { left: "4%", top: "10%", width: "42%", height: "65%", tilt: -3, layer: 2 };
+const JACKET_OVER_DRESS: Frame = { left: "41%", top: "17%", width: "31%", height: "32%", tilt: 4, layer: 3 };
+
 // With two or three accessories they take smaller prints, and the bottom moves
 // down to make room. In order: head, face, anything else.
 const STACKED_ACCESSORIES: Frame[] = [
@@ -81,6 +87,12 @@ export function LookCanvas({ pieces, spinning, onSwap, onRemove }: LookCanvasPro
 
   const frameFor = (category: Category) => {
     if (category === "shoes" && has("dresses")) return SHOES_BESIDE_DRESS;
+    if (has("outerwear")) {
+      if (category === "tops") return TOP_BESIDE_JACKET;
+      if (category === "outerwear" && has("tops")) return JACKET_OVER_TOP;
+      if (category === "dresses") return DRESS_BESIDE_JACKET;
+      if (category === "outerwear" && has("dresses")) return JACKET_OVER_DRESS;
+    }
     if (category === "bottoms" && stacked) return BOTTOMS_UNDER_ACCESSORIES;
     return FRAMES[category];
   };

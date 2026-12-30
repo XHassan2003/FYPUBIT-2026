@@ -269,7 +269,7 @@ def test_a_request_refused_before_spending_does_not_use_an_allowance(monkeypatch
 
     # Two tops for one body part: refused before anything is sent.
     for _ in range(3):
-        assert post([garment("tops"), garment("outerwear")]).status_code == 502
+        assert post([garment("tops"), garment("tops")]).status_code == 502
 
     assert post().status_code == 200
     assert len(model) == 1

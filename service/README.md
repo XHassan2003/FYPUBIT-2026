@@ -227,7 +227,8 @@ not already answered.
 { "image": "<base64>", "mimeType": "image/jpeg" }
 ```
 
-`garments` is up to **six** pieces (`MAX_GARMENTS`): a top, a bottom, shoes and
+`garments` is up to **seven** pieces (`MAX_GARMENTS`): a top, a jacket over it,
+a bottom, shoes and
 accessories for the head, the face and one other place, with a one-piece able to
 take the place of top and bottom.
 `category` is **required**: it says what each picture is and what it replaces. A
@@ -275,7 +276,7 @@ per-generation cost and a network dependency.
 
 **What is refused before a request is sent**, so it costs nothing:
 
-- Two pieces for the same part of the body, such as a shirt and a coat. A cap,
+- Two pieces for the same part of the body, such as two shirts or two jackets. A cap,
   glasses and a bag count as different places and can be worn together.
 - A one-piece (a shalwar kameez, a kurta, a sari, a lehenga, a dress) with a top
   or a bottom. Shoes and accessories go with it.
@@ -528,7 +529,7 @@ stable. See `db.py`, `db_models.py`.
 pytest
 ```
 
-From this folder, with the dev dependencies installed. 244 tests in under half a
+From this folder, with the dev dependencies installed. 247 tests in under half a
 minute — there is no reason not to run them before pushing.
 `tests/test_wardrobe.py` runs against an in-memory SQLite database, not
 Supabase, so the suite needs no `DATABASE_URL` and spends nothing.

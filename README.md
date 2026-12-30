@@ -157,7 +157,8 @@ npm test
 ```
 
 `npm test` is Jest, through the `jest-expo` preset so React Native and Expo
-modules resolve the way they do on a device. Thirteen suites:
+modules resolve the way they do on a device. Fourteen suites:
+`store/__tests__/outfitRules.test.ts` covers what can be worn together;
 `store/__tests__/tryOnHistory.test.ts` covers past try-ons being kept, trimmed
 and deleted;
 `store/__tests__/useChat.test.ts` covers what the stylist chat sends, retry, and
@@ -490,8 +491,8 @@ permission, so the prompt is the small one and declining full library access
 still works.
 
 **Whole outfits work** — pick a top, a bottom, shoes and accessories (a cap,
-glasses, a bag) and they all go on in one generation. One piece per part of the body, so a shirt and a coat cannot
-both be picked; a one-piece such as a kameez takes the place of top and bottom
+glasses, a bag) and they all go on in one generation. One piece per part of the body, so two shirts cannot both
+be picked, though a jacket goes over a shirt or a kameez; a one-piece such as a kameez takes the place of top and bottom
 and can still be worn with shoes. One accessory each for the head, the face and
 anywhere else, told apart by the piece's name ("Cap", "Sunglasses"); small ones
 such as glasses are the likeliest to come out vague in a full-length photo. A
@@ -588,8 +589,8 @@ Done:
   and the look carries a colour-harmony score out of 100
   (`data/harmony.ts`, a port of the service's `color.py`). A dress takes the top
   and bottom's place, and a cap, glasses and a bag can be worn together.
-- **Virtual try-on takes up to six pieces in one call** on **Nano Banana 3**,
-  one per body slot: a top, a bottom (or a dress), shoes, and a cap, glasses and
+- **Virtual try-on takes up to seven pieces in one call** on **Nano Banana 3**,
+  one per body slot: a top, a jacket over it, a bottom (or a dress), shoes, and a cap, glasses and
   a bag. Draped lower garments are named in the instruction so a dhoti keeps its
   pleats and is not tailored into trousers. The first real runs on this model
   took 11s and 20s and cost $0.073 each.
@@ -646,8 +647,8 @@ Done:
   bucket both live on Supabase's infrastructure, not this laptop, so the
   account's wardrobe and photos persist independent of whether this machine
   is even on. (The API layer that reads and writes them is a separate
-  question — see "Left".) Wired and covered by both test suites (244 passing
-  in `service/`, 119 in the app), and **verified end to end on a physical
+  question — see "Left".) Wired and covered by both test suites (247 passing
+  in `service/`, 122 in the app), and **verified end to end on a physical
   device in Expo Go**: signed in,
   added a garment with its own photo, and watched both the item and the
   uploaded photo show up in Supabase's table editor and Storage browser —
