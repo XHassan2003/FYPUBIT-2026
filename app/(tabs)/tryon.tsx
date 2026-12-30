@@ -13,6 +13,7 @@ import { BRANDS } from "@/data/brands";
 import { canTryOn, WardrobeItem } from "@/data/wardrobe";
 import { useDisplayName } from "@/hooks/useDisplayName";
 import { useTryOn } from "@/store/useTryOn";
+import { historyUri, useTryOnHistory } from "@/store/useTryOnHistory";
 import { useWardrobe } from "@/store/useWardrobe";
 import { HangerIcon } from "@/components/HangerIcon";
 
@@ -51,6 +52,10 @@ export default function TryOnScreen() {
   const pickPhoto = useTryOn((state) => state.pickPhoto);
   const useSamplePhoto = useTryOn((state) => state.useSamplePhoto);
   const toggleItem = useTryOn((state) => state.toggleItem);
+  const owner = useWardrobe((state) => state.ownerId);
+  const history = useTryOnHistory((state) => state.entries);
+  // The newest of this account's past try-ons.
+  const latest = useMemo(() => history.find((entry) => entry.owner === owner), [history, owner]);
 
   // Only pieces the try-on model can wear — a photograph to work from, and a
   // category it was trained on. Same rule as the flow itself, so the rail here
@@ -88,7 +93,16 @@ export default function TryOnScreen() {
 
         <View style={styles.heroTop}>
           <Text style={[type.eyebrow, styles.onDark]}>Atelier</Text>
-          <Text style={styles.heroKicker}>Virtual try-on</Text>
+          <Pressable
+            onPress={() => router.push("/try-on-history")}
+            accessibilityRole="button"
+            accessibilityLabel="Try-on history"
+            hitSlop={10}
+            style={({ pressed }) => [styles.history, pressed && styles.pressed]}
+          >
+            <Ionicons name="time-outline" size={14} color={colors.paper} />
+            <Text style={styles.historyLabel}>History</Text>
+          </Pressable>
         </View>
 
         <View style={styles.heroFoot}>
@@ -267,6 +281,20 @@ export default function TryOnScreen() {
           </View>
           <Ionicons name="arrow-forward" size={14} color={colors.ink} />
         </Pressable>
+      ) : latest ? (
+        // After a restart there is no current result, only the history.
+        <Pressable
+          onPress={() => router.push("/try-on-history")}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.last, pressed && styles.pressed]}
+        >
+          <Image source={{ uri: historyUri(latest) }} style={styles.lastThumb} contentFit="cover" transition={300} />
+          <View style={styles.lastCopy}>
+            <Text style={[type.eyebrow, styles.ash]}>Try-on history</Text>
+            <Text style={[type.h4, styles.lastTitle]}>Your past looks</Text>
+          </View>
+          <Ionicons name="arrow-forward" size={14} color={colors.ink} />
+        </Pressable>
       ) : null}
 
       <Text style={[type.footnote, styles.footnote]}>See yourself in it before you wear it.</Text>
@@ -294,12 +322,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: gutter,
     paddingTop: spacing.xl,
   },
-  heroKicker: {
+  history: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderColor: paperAlpha.a35,
+    backgroundColor: inkAlpha.a70,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  historyLabel: {
     fontFamily: type.caps.fontFamily,
-    fontSize: 9,
-    letterSpacing: 2,
+    fontSize: 10,
+    letterSpacing: 1.4,
     textTransform: "uppercase",
-    color: paperAlpha.a60,
+    color: colors.paper,
   },
   heroFoot: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: gutter, paddingBottom: spacing.xxl },
   heroTitle: { fontSize: 46, lineHeight: 44, color: colors.paper },

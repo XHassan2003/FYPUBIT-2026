@@ -11,10 +11,12 @@ interface PhotoViewerProps {
   onClose: () => void;
   /** Shown opposite the close button, over the picture. */
   controls?: ReactNode;
+  /** Shown under the picture, so it never covers it. */
+  footer?: ReactNode;
 }
 
 /** One picture, whole and uncropped, on the full screen. */
-export function PhotoViewer({ visible, uri, onClose, controls }: PhotoViewerProps) {
+export function PhotoViewer({ visible, uri, onClose, controls, footer }: PhotoViewerProps) {
   const insets = useSafeAreaInsets();
 
   return (
@@ -34,6 +36,7 @@ export function PhotoViewer({ visible, uri, onClose, controls }: PhotoViewerProp
         >
           <Image source={{ uri }} style={styles.fill} contentFit="contain" transition={200} />
         </Pressable>
+        {footer}
 
         <View style={[styles.bar, { top: insets.top + spacing.lg }]}>
           <Pressable

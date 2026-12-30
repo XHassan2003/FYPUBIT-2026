@@ -69,6 +69,7 @@ function RootNavigator() {
         <Stack.Screen name="color-quiz" options={{ presentation: "modal" }} />
         <Stack.Screen name="color-dna" options={{ presentation: "modal" }} />
         <Stack.Screen name="saved-looks" options={{ presentation: "modal" }} />
+        <Stack.Screen name="try-on-history" options={{ presentation: "modal" }} />
         <Stack.Screen name="measurements" options={{ presentation: "modal" }} />
         <Stack.Screen name="shop" options={{ presentation: "modal" }} />
         {/* Full screen: a sheet that closes on a downward drag would fight the page. */}

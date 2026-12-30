@@ -158,6 +158,8 @@ export default function TryOnScreen() {
     // A failure drops back to the confirmation rather than a dead end, with
     // the photo and the pieces still chosen so it is one tap to try again.
     setStep(uri ? "result" : "confirm");
+    // So nobody thinks an unsaved picture is gone once they leave.
+    if (uri) setToast("Kept in your try-on history");
   };
 
   const onSave = async () => {

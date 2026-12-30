@@ -22,6 +22,7 @@ import * as Sharing from "expo-sharing";
 import { Platform, Image as RNImage } from "react-native";
 import { create } from "zustand";
 import { canTryOn, toggleInOutfit, WardrobeItem } from "@/data/wardrobe";
+import { useTryOnHistory } from "./useTryOnHistory";
 import { useWardrobe } from "./useWardrobe";
 
 /**
@@ -110,6 +111,41 @@ async function encode(uri: string, maxEdge: number) {
  */
 function extensionFor(mimeType: string) {
   return mimeType === "image/png" ? "png" : "jpg";
+}
+
+/** Open the share sheet for a picture. Returns what went wrong, if anything. */
+export async function shareLook(uri: string, mimeType: string): Promise<string | undefined> {
+  if (!(await Sharing.isAvailableAsync())) return "Sharing is not available on this device.";
+
+  await Sharing.shareAsync(uri, { mimeType, dialogTitle: "Your Atelier look" });
+}
+
+/**
+ * Copy a picture into the phone's photo library, which is what makes a look
+ * outlast the app. Returns what went wrong, if anything.
+ */
+export async function saveToPhotos(uri: string): Promise<string | undefined> {
+  // Add-only. `writeOnly: true` asks for permission to *put* a photo in the
+  // library without asking to read the library back, which is all this does
+  // and all it should be trusted with. On iOS that is a visibly smaller
+  // prompt, and someone who declines full access can still save.
+  const permission = await MediaLibrary.requestPermissionsAsync(true);
+
+  if (!permission.granted) {
+    // `canAskAgain` false means they chose "don't allow" on a previous prompt,
+    // and the OS will not show another — so the only honest advice is to point
+    // at Settings rather than invite a retry that cannot work.
+    return permission.canAskAgain
+      ? "Atelier needs permission to save to your photos."
+      : "Photo access is off for Atelier. Turn it on in Settings to save looks.";
+  }
+
+  try {
+    await MediaLibrary.saveToLibraryAsync(uri);
+  } catch (err) {
+    console.warn("[stylist] could not save to the photo library:", err);
+    return "Could not save that to your photos. Try again.";
+  }
 }
 
 /**
@@ -403,6 +439,7 @@ export const useTryOn = create<TryOnState>()((set, get) => {
 
     set({ status: "generating", error: null, result: undefined });
     const startedIn = session;
+    const owner = useWardrobe.getState().ownerId;
 
     try {
       const person = await encode(photo, PERSON_EDGE);
@@ -445,6 +482,13 @@ export const useTryOn = create<TryOnState>()((set, get) => {
       await file.write(outcome.image, { encoding: "base64" });
       if (session !== startedIn) return null;
 
+      // Kept whether or not it is saved, and even if the screen has been left.
+      if (owner) {
+        const pieces = items.map((item) => item.name);
+        await useTryOnHistory.getState().add({ owner, uri: file.uri, mimeType: outcome.mimeType, pieces });
+        if (session !== startedIn) return null;
+      }
+
       set({ result: file.uri, resultMimeType: outcome.mimeType, status: "ready" });
       return file.uri;
     } catch (err) {
@@ -461,52 +505,18 @@ export const useTryOn = create<TryOnState>()((set, get) => {
     const { result, resultMimeType } = get();
     if (!result) return false;
 
-    if (!(await Sharing.isAvailableAsync())) {
-      set({ error: "Sharing is not available on this device." });
-      return false;
-    }
-
-    await Sharing.shareAsync(result, {
-      mimeType: resultMimeType,
-      dialogTitle: "Your Atelier look",
-    });
-    return true;
+    const failed = await shareLook(result, resultMimeType);
+    if (failed) set({ error: failed });
+    return !failed;
   },
 
   saveToDevice: async () => {
     const { result } = get();
     if (!result) return false;
 
-    // Add-only. `writeOnly: true` asks for permission to *put* a photo in the
-    // library without asking to read the library back, which is all this does
-    // and all it should be trusted with. On iOS that is a visibly smaller
-    // prompt, and someone who declines full access can still save.
-    const permission = await MediaLibrary.requestPermissionsAsync(true);
-
-    if (!permission.granted) {
-      set({
-        // `canAskAgain` false means they chose "don't allow" on a previous
-        // prompt, and the OS will not show another — so the only honest advice
-        // is to point at Settings rather than invite a retry that cannot work.
-        error: permission.canAskAgain
-          ? "Atelier needs permission to save to your photos."
-          : "Photo access is off for Atelier. Turn it on in Settings to save looks.",
-      });
-      return false;
-    }
-
-    try {
-      // The generated file lives in the cache directory, which the OS is free
-      // to empty. Copying it into the photo library is what makes a look
-      // outlast the app — the same reason the result is not persisted in the
-      // store either.
-      await MediaLibrary.saveToLibraryAsync(result);
-      return true;
-    } catch (err) {
-      console.warn("[stylist] could not save to the photo library:", err);
-      set({ error: "Could not save that to your photos. Try again." });
-      return false;
-    }
+    const failed = await saveToPhotos(result);
+    if (failed) set({ error: failed });
+    return !failed;
   },
   };
 });

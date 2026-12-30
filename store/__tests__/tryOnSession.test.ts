@@ -23,6 +23,7 @@ jest.mock("expo-file-system", () => ({
 
 import { WardrobeItem } from "@/data/wardrobe";
 import { useTryOn } from "@/store/useTryOn";
+import { useTryOnHistory } from "@/store/useTryOnHistory";
 import { useWardrobe } from "@/store/useWardrobe";
 
 const piece = (id: string, category: WardrobeItem["category"], image: string | undefined = "file://x.jpg") => ({
@@ -95,6 +96,17 @@ it("does not carry one account's wait over to the next", async () => {
   useWardrobe.setState({ ownerId: "b" });
   useWardrobe.setState({ ownerId: undefined });
   expect(useTryOn.getState().usedUp).toBeUndefined();
+});
+
+it("puts every result in the account's history, saved or not", async () => {
+  const add = jest.fn(async () => {});
+  useTryOnHistory.setState({ add });
+  useWardrobe.setState({ generateTryOn: async () => ({ ok: true, image: "abc", mimeType: "image/png" }) });
+
+  useTryOn.setState({ photo: "file://me.jpg" });
+  await useTryOn.getState().generate([piece("shirt", "tops")]);
+
+  expect(add).toHaveBeenCalledWith({ owner: "a", uri: "file://cache/look.png", mimeType: "image/png", pieces: ["shirt"] });
 });
 
 it("keeps a try-on through ordinary wardrobe changes", () => {

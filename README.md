@@ -1,7 +1,7 @@
 # AI Personal Stylist
 
 Two halves. A React Native app — five tabs (Home, Wardrobe, Try-on, Looks,
-Profile), seven modals (Add Piece, Colour Quiz, Colour DNA, Saved Looks, Measurements, Shopping Assistant, Explore), the stylist chat sheet and
+Profile), eight modals (Add Piece, Colour Quiz, Colour DNA, Saved Looks, Try-on History, Measurements, Shopping Assistant, Explore), the stylist chat sheet and
 the virtual try-on flow, all reading from one shared store, behind Clerk sign-in
 with email or Google. And a Python
 service behind it at ten endpoints: it reads a garment out of a photograph,
@@ -157,7 +157,9 @@ npm test
 ```
 
 `npm test` is Jest, through the `jest-expo` preset so React Native and Expo
-modules resolve the way they do on a device. Twelve suites:
+modules resolve the way they do on a device. Thirteen suites:
+`store/__tests__/tryOnHistory.test.ts` covers past try-ons being kept, trimmed
+and deleted;
 `store/__tests__/useChat.test.ts` covers what the stylist chat sends, retry, and
 nothing carrying over between accounts;
 `store/__tests__/useTryOn.test.ts` covers the photo check on step three of the
@@ -211,6 +213,7 @@ app/add-item.tsx         Add Piece modal  — photo picker, category, colour, oc
 app/color-quiz.tsx       Colour Quiz modal — seven taps, colours held up to a selfie
 app/color-dna.tsx        Colour DNA modal — your type, its colours tried on, share card, matching pieces
 app/saved-looks.tsx      Saved Looks modal — every saved look, try it on again or delete it
+app/try-on-history.tsx   History modal — every past try-on, to save, share or delete
 app/measurements.tsx     Measurements modal — edit height, chest, waist, hips, shoe size
 app/chat.tsx             Stylist chat sheet — slides up over any screen, drag down to close
 app/shop.tsx             Shopping Assistant modal — photograph an item in a shop, get advice
@@ -230,6 +233,7 @@ data/brands.ts           the shops Explore opens; adding one is one entry here
 data/product.ts          reads the product on a shop's page when Save is tapped
 store/useWardrobe.ts     zustand + persist — items, outfits, profile, suggestOutfit()
 store/useTryOn.ts        the try-on in progress — shared by Home and the flow, not persisted
+store/useTryOnHistory.ts past try-on pictures, per account, kept on the phone
 store/useSelfie.ts       the face colours are held up to; memory only, never saved or sent
 store/authToken.ts       hands Clerk's token to the stores for the signed-in endpoints
 store/useChat.ts         the conversation with the stylist, not persisted
@@ -551,7 +555,7 @@ caller: they need `CLERK_JWKS_URL` and `CLERK_ISSUER`, but not the database.
 
 Done:
 
-- The five tabs, seven modals, the stylist chat and the try-on flow, wired to the shared store
+- The five tabs, eight modals, the stylist chat and the try-on flow, wired to the shared store
 - **A Shopping Assistant.** "Should I buy this?" at the top of Wardrobe takes a photo of an item
   in a shop and says whether the colour suits your season, which of your pieces it
   goes with, and whether you already own one of the same kind and colour, then
@@ -589,6 +593,12 @@ Done:
   a bag. Draped lower garments are named in the instruction so a dhoti keeps its
   pleats and is not tailored into trousers. The first real runs on this model
   took 11s and 20s and cost $0.073 each.
+- **Try-on history.** Every result is kept on the phone as soon as it is made,
+  saved or not, under **History** on the Try-on tab. Open one to copy it to your
+  photos, share it or delete it. The newest 50 per account are kept; they are not
+  synced, and another account on the same phone does not see them
+  (`store/useTryOnHistory.ts`). Covered by tests and checked in a browser with
+  sample pictures; not yet confirmed on a phone.
 - **The try-on result can be viewed whole.** The result screen crops to fill the
   phone, so tapping the picture, or the expand button, opens it full screen
   and uncropped, with the same **Look / You** switch (`components/PhotoViewer.tsx`).
@@ -636,8 +646,8 @@ Done:
   bucket both live on Supabase's infrastructure, not this laptop, so the
   account's wardrobe and photos persist independent of whether this machine
   is even on. (The API layer that reads and writes them is a separate
-  question — see "Left".) Wired and covered by both test suites (243 passing
-  in `service/`, 114 in the app), and **verified end to end on a physical
+  question — see "Left".) Wired and covered by both test suites (244 passing
+  in `service/`, 119 in the app), and **verified end to end on a physical
   device in Expo Go**: signed in,
   added a garment with its own photo, and watched both the item and the
   uploaded photo show up in Supabase's table editor and Storage browser —
@@ -673,7 +683,8 @@ Left, most important first:
 - **A full run-through on a phone.** Features have been tried on a device as they
   were built, but not all of the latest ones. Not confirmed: the daily-limit
   card, the redesigned sign-in, create-account and reset screens, the Colour DNA
-  selfie and share picture, saving from Explore, and a Shopping Assistant scan.
+  selfie and share picture, saving from Explore, a Shopping Assistant scan, and
+  Try-on history.
 - **Somewhere to host the FastAPI service.** The database and photo storage are
   hosted on Supabase; the Python process that reads and writes them still runs on
   a laptop on the same Wi-Fi as the phone, so a sleeping laptop or a guest
