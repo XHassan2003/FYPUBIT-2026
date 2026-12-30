@@ -73,7 +73,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run one real try-on generation.")
     parser.add_argument("--garment", default="top-1", choices=sorted(SEEDED))
     parser.add_argument("--garment-file", type=Path, help="your own garment photo")
-    parser.add_argument("--category", help="tops, bottoms or outerwear")
+    parser.add_argument("--category", help="tops, bottoms, dresses, outerwear, shoes or accessories")
     parser.add_argument("--person", type=Path, default=SAMPLE_PERSON)
     parser.add_argument("--dry-run", action="store_true", help="build the request, send nothing")
     args = parser.parse_args()
@@ -87,7 +87,7 @@ def main() -> int:
             print(f"X  no such garment file: {args.garment_file}")
             return 1
         if not args.category:
-            print("X  --garment-file needs --category (tops, bottoms or outerwear)")
+            print("X  --garment-file needs --category (for example tops or shoes)")
             return 1
         name, category = args.garment_file.stem, args.category
         garment_base64 = encode_file(args.garment_file)

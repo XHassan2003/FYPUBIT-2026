@@ -4,7 +4,7 @@ Two halves. A React Native app — five tabs (Home, Wardrobe, Try-on, Looks,
 Profile), seven modals (Add Piece, Colour Quiz, Colour DNA, Saved Looks, Measurements, Shopping Assistant, Explore), the stylist chat sheet and
 the virtual try-on flow, all reading from one shared store, behind Clerk sign-in
 with email or Google. And a Python
-service behind it at nine endpoints: it reads a garment out of a photograph,
+service behind it at ten endpoints: it reads a garment out of a photograph,
 answers questions about what to wear from your own wardrobe, scores whole
 outfits on measured colour relationships, and puts the wearer in clothes they
 have not put on.
@@ -158,6 +158,8 @@ npm test
 
 `npm test` is Jest, through the `jest-expo` preset so React Native and Expo
 modules resolve the way they do on a device. Twelve suites:
+`store/__tests__/useChat.test.ts` covers what the stylist chat sends, retry, and
+nothing carrying over between accounts;
 `store/__tests__/useTryOn.test.ts` covers the photo check on step three of the
 try-on flow; `store/__tests__/tryOnSession.test.ts` covers a try-on being
 cleared when the account changes; `store/__tests__/useWardrobe.test.ts` covers
@@ -220,6 +222,8 @@ constants/auth.ts        the Clerk key, and Clerk errors turned into readable te
 data/wardrobe.ts         Category/Occasion/WardrobeItem, try-on body-slot rules
 data/myWardrobe.ts       placeholder for the bulk-import tool's output — not currently wired in
 data/colorSeasons.ts     the twelve seasons, the quiz questions, computeSeason()
+data/harmony.ts          the colour-harmony score on Looks, matching the service's
+data/swatches.ts         the colour names the wardrobe uses
 data/seasonMatch.ts      CIEDE2000 on the phone: how well a colour suits a season
 data/shopping.ts         the buy / think twice / skip rules behind the Shopping Assistant
 data/brands.ts           the shops Explore opens; adding one is one entry here
@@ -227,6 +231,7 @@ data/product.ts          reads the product on a shop's page when Save is tapped
 store/useWardrobe.ts     zustand + persist — items, outfits, profile, suggestOutfit()
 store/useTryOn.ts        the try-on in progress — shared by Home and the flow, not persisted
 store/useSelfie.ts       the face colours are held up to; memory only, never saved or sent
+store/authToken.ts       hands Clerk's token to the stores for the signed-in endpoints
 store/useChat.ts         the conversation with the stylist, not persisted
 store/useStylistButton.ts  where the floating chat button was dragged to, remembered on the phone
 store/useOnboarding.ts   whether this phone has seen the introduction
@@ -278,13 +283,16 @@ components/EmptyState.tsx       image, headline, message, action
 components/Toggle.tsx           square switch for preferences
 components/LookCanvas.tsx       the Looks collage and its colour-harmony score
 components/PhotoViewer.tsx      a try-on result or photo, whole and full screen
+components/Face.tsx             the selfie, or a drawn face, that colours are held up to
+components/HangerIcon.tsx       the hanger icon, drawn like the tab icons
+components/SunglassesIcon.tsx   the sunglasses icon, the same way
 
 assets/images/onboarding/ four photographs (Magic Patterns): three slides and Welcome
 assets/images/editorial/  photographs used by Home, the try-on screen, Wardrobe, Profile,
                           the quiz result, the sign-in cards and the try-on sample
                           (`builder-stage.jpg` is unused)
 
-service/                 the Python service — nine endpoints: /recommend, /match,
+service/                 the Python service — ten endpoints: /recommend, /match,
                          /analyse, /chat, /try-on (+ /allowance), /wardrobe (GET/PUT),
                          /wardrobe/images, /health; see service/README.md
 ```
@@ -465,18 +473,17 @@ It needs a `FAL_KEY` in `service/.env` and no GPU, and costs about $0.07 a
 picture (fal bills this model by tokens). See
 [service/README.md](service/README.md#how-the-try-on-works).
 
-The result screen offers **two different saves**, and the difference matters:
 The result fills the screen, so it is cropped; tapping it, or the expand button,
-shows the whole picture, with the same Look / You switch.
-
-*Save look* keeps the picture with the look, inside the app, where it shows up
-under **Saved looks** (reached from Looks, or the count on Style); *To photos*
-copies it into the phone's photo library, which is the copy that outlives the
-app. The generated file starts in the cache directory, which the OS empties
-whenever it likes, so *Save look* copies it out first. That picture stays on the
-phone that made it: on another device the look lists its pieces without it.
-Saving to photos asks for add-only permission, so the prompt is the small one
-and declining full library access still works.
+shows the whole picture, with the same Look / You switch. It can be shared, and
+it offers **two different saves**, where the difference matters. *Save look*
+keeps the picture with the look, inside the app, under **Saved looks** (reached
+from Looks, Home or Profile). *To photos* copies it into the phone's photo
+library, which is the copy that outlives the app. The generated file starts in
+the cache directory, which the OS empties whenever it likes, so *Save look*
+copies it out first. That picture stays on the phone that made it: on another
+device the look lists its pieces without it. Saving to photos asks for add-only
+permission, so the prompt is the small one and declining full library access
+still works.
 
 **Whole outfits work** — pick a top, a bottom, shoes and accessories (a cap,
 glasses, a bag) and they all go on in one generation. One piece per part of the body, so a shirt and a coat cannot
@@ -550,8 +557,8 @@ Done:
   goes with, and whether you already own one of the same kind and colour, then
   gives a verdict. Gemini only reads the photo; the advice is calculated
   (`data/shopping.ts`, `data/seasonMatch.ts`). You can try the item on before buying, or add it
-  to the wardrobe after. Checked in a browser with stand-in service replies; not
-  yet tried on a phone.
+  to the wardrobe after. Checked in a browser with stand-in service replies; a
+  full scan has not been confirmed on a phone.
 - **Explore brands.** Opens a brand's own website inside the app: Khaadi, Outfitters, J.,
   Sapphire, Breakout, Ndure, Limelight and Servis, filtered by women, men, desi, western or shoes.
   Save to Atelier takes the product's name, link and photo address into Add Piece
@@ -563,8 +570,7 @@ Done:
   (tabs, modals and try-on), can be dragged to either side, and opens a chat sheet
   that answers from your own wardrobe and colour season, in English or Roman Urdu,
   shows the pieces it suggests as a look you can save or send to try-on
-  (`service/chat.py`). Checked against the real model with a made-up wardrobe;
-  not yet tried on a phone.
+  (`service/chat.py`). Checked against the real model, and used on a phone.
 - An introduction on first launch and a Welcome screen before sign-in
 - Saved looks can be browsed, tried on again and deleted
 - Style tags and measurements are edited by their owner; new accounts start with
@@ -572,20 +578,17 @@ Done:
 - Virtual try-on sits at the centre of the app: the raised middle button opens
   its landing screen from anywhere. Home, first in the tab bar, is the first
   screen after sign-in
-- Virtual try-on fits a top, a bottom, shoes and accessories in one call on
-  **Nano Banana 3**. The first real try-ons on it took **11s** and **20s** and
-  cost $0.073 each.
 - **Looks is a styled collage.** Pieces sit in a head-to-toe layout rather than a
   list; **Style me** shuffles the cards and settles them on the recommender's
   pick for the chosen occasion, a tap swaps a piece and a long press removes it,
   and the look carries a colour-harmony score out of 100
   (`data/harmony.ts`, a port of the service's `color.py`). A dress takes the top
   and bottom's place, and a cap, glasses and a bag can be worn together.
-- **Virtual try-on takes up to six pieces in one call**, one per body slot: a
-  top, a bottom (or a dress), shoes, and a cap, glasses and a bag. Draped
-  lower garments are named in the instruction so a dhoti keeps its pleats and
-  is not tailored into trousers; run end to end on a real dhoti with an
-  embroidered kurta.
+- **Virtual try-on takes up to six pieces in one call** on **Nano Banana 3**,
+  one per body slot: a top, a bottom (or a dress), shoes, and a cap, glasses and
+  a bag. Draped lower garments are named in the instruction so a dhoti keeps its
+  pleats and is not tailored into trousers. The first real runs on this model
+  took 11s and 20s and cost $0.073 each.
 - **The try-on result can be viewed whole.** The result screen crops to fill the
   phone, so tapping the picture, or the expand button, opens it full screen
   and uncropped, with the same **Look / You** switch (`components/PhotoViewer.tsx`).
@@ -609,7 +612,7 @@ Done:
   the colours on, and shares a story-sized card. Wardrobe pieces, saved brand pieces and
   saved looks carry a match score, and My colours sorts by it. Checked in a browser; the
   selfie and the share picture are not yet confirmed on a phone
-- Full design system and eighteen shared components
+- Full design system and shared components
 - Email and Google sign-in, both verified on a device
 - Real colour matching — CIEDE2000 in CIE Lab, measured on the phone and held
   by tests to the service's figures
@@ -619,9 +622,8 @@ Done:
   cream wool coat shot against a cream wall came back "Wool Overcoat",
   outerwear, cream, with the detected colour 1.6 from the swatch it was
   snapped to
-- Both offline fallbacks say so on screen, checked on a device with the service
-  stopped: Style shows "Styled offline", and the match checker drops the
-  percentage entirely rather than showing a hashed one
+- The offline look says so on screen: Home shows "Styled offline" when the
+  service cannot be reached
 - Local persistence — the wardrobe survives an app restart
 - Typecheck, lint and a production bundle all pass
 - Verified on a physical device in Expo Go: added pieces, deletions and the quiz
@@ -662,41 +664,39 @@ Done:
   one already-tested account's Supabase row was cleaned the same way, by
   hand — see [Account sync](#account-sync).
 
-Left:
+Left, most important first:
 
-- **Judging Nano Banana 3 on more photos.** Two real try-ons have run (a dhoti
-  with a kurta, and jeans with a jacket and sneakers). How well it keeps a face
-  and copies a print needs more, and the six-piece case has not been tried. The
-  model redraws the whole photograph, so these are judged by eye.
-- **A phone check of the newest changes.** The Looks collage and Style me
-  animation, full-screen viewing and password reset pass the typecheck, tests
-  and an Android bundle, and the collage was checked in a browser, but the
-  shuffle animation, haptics and full-screen view have not been confirmed
-  on a device. Clearing a try-on on sign-out is covered by tests only.
-- **A recorded demo.** The demo script is up to date; the video itself has to be
-  re-recorded to show the features above (the one on file predates them).
-- **Somewhere to host the FastAPI service itself.** The database and photo
-  storage are hosted on Supabase (see above) — this is specifically about the
-  Python process that reads and writes them. It still runs on a laptop on the
-  same Wi-Fi as the phone, so a sleeping laptop or a guest network takes every
-  AI feature — sync included, now — down to its fallback.
-  `EXPO_PUBLIC_API_URL` already exists to point the app at a hosted instance
-  (Railway, Render, Fly.io, etc.), so this is hosting work rather than code.
-- **Content for a fresh demo device.** There is no bundled wardrobe to fall
-  back on anymore, seeded or otherwise — a brand-new account has nothing
-  until real clothes are added, so every other feature (recommend, match,
-  try-on, Looks) has nothing to work with either. Add a handful of real
-  garments before demoing on a fresh install; see "Putting your own clothes
-  in" below.
-- **The offline fallback.** `buildLocalOutfit()` is still the original
-  random-within-category rule, and is now the last placeholder in the codebase.
-  It says so on screen, which is why it has survived this long.
-- **The report.** The written report predates the account sync, Nano Banana,
-  Looks and the sign-in lock, and needs those sections.
+- **The 3D avatar in the proposal is not built.** The proposal lists a digital
+  avatar made from front, side and profile photos. The app instead dresses one
+  real photograph of the user. Agree with the supervisor whether this is future
+  work or has to be built.
+- **A full run-through on a phone.** Features have been tried on a device as they
+  were built, but not all of the latest ones. Not confirmed: the daily-limit
+  card, the redesigned sign-in, create-account and reset screens, the Colour DNA
+  selfie and share picture, saving from Explore, and a Shopping Assistant scan.
+- **Somewhere to host the FastAPI service.** The database and photo storage are
+  hosted on Supabase; the Python process that reads and writes them still runs on
+  a laptop on the same Wi-Fi as the phone, so a sleeping laptop or a guest
+  network takes every AI feature, sync included, down to its fallback.
+  `EXPO_PUBLIC_API_URL` already points the app at a hosted instance (Railway,
+  Render, Fly.io, etc.), so this is hosting work rather than code.
+- **Screenshots and a final read of the report.** An updated draft exists outside
+  this repository. It has no pictures of the app yet.
+- **A recorded demo.** The demo script is up to date; the video has to be
+  recorded again, as the one on file predates these features.
+- **Real clothes on the demo account.** A new account starts empty, so add a
+  handful of garments first; see "Putting your own clothes in" below.
+- **Try-on on more photos.** It redraws the whole photograph, so how well it
+  keeps a face and copies a print is judged by eye. The six-piece case has not
+  been tried.
+- **Two smaller items from the proposal.** Reading a garment's *pattern* (the app
+  reads type and colour), and choosing a *time of day* or style as well as an
+  occasion.
 
 Optional, if time allows: a development build (removes the Expo Go ceiling),
-OpenCV and YOLO in place of Gemini for garment analysis, and fitting the
-recommender's weights to recorded preferences rather than reasoning about them.
+OpenCV and YOLO in place of Gemini for garment analysis, scoring outfits in the
+offline fallback as the service does, and fitting the recommender's weights to
+recorded preferences rather than reasoning about them.
 
 ## Persistence
 
@@ -812,28 +812,12 @@ not rechecked since the move to 58.
   demo once populated — every photo is real, not a retailer's copyrighted
   stock — but it means **add a handful of pieces before demoing on any
   account that has never had clothes added.**
-- Virtual try-on is **sensitive to the input photograph**, more than anything
-  else in the app. One person, head to foot, front on, plain background, no
-  bulky coat — that is what the model expects of the wearer, and a photo that breaks
-  those rules produces a shapeless smear rather than a garment. The bundled
-  sample obeys them and step one of the flow spells them out. Step three warns
-  before generating, but **only about what the pixel dimensions give away** — a
-  landscape photo, a near-square crop, a thumbnail. It reads width and height
-  and nothing else, so it cannot see how much of the frame the person fills, or
-  whether they are facing the camera, or what they are already wearing, which
-  are the things that actually spoil a result. The 928x1152 editorial photo that
-  produced the smeared coat passes every check silently. **No warning is not a
-  verdict that the photo is good**, and the UI is careful not to imply it is.
-- **A loud all-over print is the failure case for a two-piece outfit.** Chaining
-  means the second pass paints onto the first pass's *output*, so a mistake has
-  nothing downstream to correct it — errors accumulate rather than average out.
-  A dip-dye shirt tried with jeans put the shirt's print down the trouser legs;
-  the same photograph with a plain polo and plain trousers came back clean. Demo
-  full outfits with ordinary clothes, and single garments for anything loud.
-- Garment **fine detail does not fully survive**. An Oxford shirt comes back the
-  right colour and roughly the right shape, but the collar and buttons are lost.
-  Colour and silhouette transfer well; structure does not. Say "see how it
-  looks on you", not "see how it fits".
+- Virtual try-on is **sensitive to the input photograph**. Use one person, head
+  to foot, front on, plain background, no bulky coat; step one of the flow spells
+  this out. Step three warns before generating, but **only about what the pixel
+  dimensions give away** — a landscape photo, a near-square crop, a thumbnail.
+  It cannot see how much of the frame the person fills, which way they face or
+  what they are wearing. **No warning is not a verdict that the photo is good.**
 - Outfit selection is a scoring function, not a learned model. It measures real
   colour relationships, but the weights behind it were reasoned about and
   sanity-checked by hand during development, not fitted to anyone's
@@ -854,26 +838,31 @@ not rechecked since the move to 58.
 - **Web is not a target.** `npx expo export --platform web` builds and the
   screens render in a browser, but the app as a whole has not been tested there,
   sign-in included. iOS and Android are what this project is for.
-- **`npm audit` reports 27 moderate vulnerabilities, none high or critical, and
-  they are being left alone.** See below.
+- **`npm audit` reports 32 vulnerabilities, 8 of them high and none critical.**
+  See below.
 
 Being upfront about these reads far better than being caught out.
 
 ### The `npm audit` findings
 
-Checked 14 December 2026, on Expo SDK 58.1.3. This picture will change as
+Checked 30 December 2026, on Expo SDK 58.1.3. This picture will change as
 packages update — re-run `npm audit` before relying on it.
 
-The 27 flagged packages trace back to advisories in just three:
+The 32 flagged packages trace back to advisories in six. None of the six is in
+the Android app bundle.
 
-| package | what the advisories describe | reaches us through |
+| package | severity | reaches us through |
 | --- | --- | --- |
-| `css-what` | a selector parser that can be crashed or confused by crafted CSS selectors | `react-native-svg` → `css-select`. The app draws its own shapes and parses no outside CSS; the parser's code is not in the web bundle |
-| `glob` | file-matching flaws (cancellation and ignore-pattern handling) | `jest`, `jest-expo` — test tooling on the developer's computer |
-| `minimatch` | slow or incorrect pattern matching | `expo` → `@expo/fingerprint`, plus `jest` and `eslint` tooling — build and development tools |
+| `domutils` | high | `react-native-svg` → `css-select`; only used to parse CSS, which the app does not do |
+| `node-forge` | high | `expo` → `@expo/cli`, a tool on the developer's computer |
+| `parse5` | high | `jest-expo` → `jsdom`, test tooling |
+| `css-what` | moderate | `react-native-svg` → `css-select`, as above |
+| `glob` | moderate | `jest` tooling |
+| `minimatch` | moderate | `expo`, `jest` and `eslint` tooling |
 
-**⚠️ Do not run `npm audit fix --force`.** The fixes npm offers are major version
-changes, including going *back* to `expo@52`, which would break the app.
+npm can fix `node-forge` and `parse5` with a plain `npm audit fix`; run the
+tests and a bundle afterwards. The rest have no fix, or only one that is a major
+version change.
 
-So the position is: accept them, and let them clear when Expo,
-`react-native-svg` and the tooling update their own dependencies.
+**⚠️ Do not run `npm audit fix --force`.** It goes *back* to `expo@52`, which
+would break the app.

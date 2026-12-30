@@ -1,10 +1,11 @@
 ﻿# Recommendation service
 
-The Python half of the project. Eight endpoints. Five are stateless, all doing
+The Python half of the project. Ten endpoints. Seven need no database, all doing
 real work: `/match` scores one garment against the user's seasonal palette and
 `/recommend` assembles a whole outfit, both measuring colour in CIE Lab rather
 than looking it up in a table; `/analyse` reads a garment out of a photograph;
-`/try-on` puts an outfit on the wearer with Nano Banana 3; `/health` proves the phone
+`/chat` answers from the user's own wardrobe; `/try-on` puts an outfit on the
+wearer with Nano Banana 3 and `/try-on/allowance` says whether one is left today; `/health` proves the phone
 can reach this machine. The other three are the only ones that touch a
 database: `GET`/`PUT /wardrobe` sync an authenticated account's wardrobe to
 Postgres, and `POST /wardrobe/images` uploads a garment photo to Supabase
@@ -526,7 +527,7 @@ stable. See `db.py`, `db_models.py`.
 pytest
 ```
 
-From this folder, with the dev dependencies installed. 242 tests in under half a
+From this folder, with the dev dependencies installed. 243 tests in under half a
 minute — there is no reason not to run them before pushing.
 `tests/test_wardrobe.py` runs against an in-memory SQLite database, not
 Supabase, so the suite needs no `DATABASE_URL` and spends nothing.
@@ -594,7 +595,7 @@ no log line means the app never reached you.
 ## What is where
 
 ```
-main.py                  FastAPI app, CORS, lifespan, the nine endpoints
+main.py                  FastAPI app, CORS, lifespan, the ten endpoints
 chat.py                  the stylist chat — Gemini, answering from the wardrobe it is sent
 vision.py                garment photo analysis — Gemini, then our own colour snapping
 tryon.py                 virtual try-on — Nano Banana 3, hosted on fal
