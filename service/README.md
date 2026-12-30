@@ -4,7 +4,7 @@ The Python half of the project. Eight endpoints. Five are stateless, all doing
 real work: `/match` scores one garment against the user's seasonal palette and
 `/recommend` assembles a whole outfit, both measuring colour in CIE Lab rather
 than looking it up in a table; `/analyse` reads a garment out of a photograph;
-`/try-on` puts an outfit on the wearer with Nano Banana Pro; `/health` proves the phone
+`/try-on` puts an outfit on the wearer with Nano Banana 3; `/health` proves the phone
 can reach this machine. The other three are the only ones that touch a
 database: `GET`/`PUT /wardrobe` sync an authenticated account's wardrobe to
 Postgres, and `POST /wardrobe/images` uploads a garment photo to Supabase
@@ -42,7 +42,7 @@ cp .env.example .env
 | Key | Endpoint(s) | Where from |
 | --- | --- | --- |
 | `GEMINI_API_KEY` | `POST /analyse` — reading a garment from a photo; `POST /chat` — the stylist chat | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) |
-| `FAL_KEY` | `POST /try-on` — Nano Banana Pro | [fal.ai/dashboard/keys](https://fal.ai/dashboard/keys) |
+| `FAL_KEY` | `POST /try-on` — Nano Banana 3 | [fal.ai/dashboard/keys](https://fal.ai/dashboard/keys) |
 | `DATABASE_URL` | `GET`/`PUT /wardrobe` | Supabase → Settings → Database → Connection string (pooled, `postgresql+psycopg://`) |
 | `CLERK_JWKS_URL` | `GET`/`PUT /wardrobe`, `POST /wardrobe/images` | Clerk dashboard → API Keys → Advanced |
 | `CLERK_ISSUER` | same three | Your Clerk Frontend API domain, no path |
@@ -261,11 +261,12 @@ multi-process service would keep the count in the database instead.
 
 `tryon.py`. `ENGINE` picks between two models on fal.
 
-**In use: Nano Banana Pro** (`fal-ai/nano-banana-pro/edit`), a general image
+**In use: Nano Banana 3** (`google/nano-banana-3/edit`), a general image
 editing model. The wearer's photo and one picture per piece go in a single call,
 with a prompt that numbers the pictures, says what each replaces, and asks for
 everything else to be left alone. The output shape is matched to the wearer's
-photo, the resolution is 2K (same price as 1K), and `sync_mode` returns the
+photo, the resolution is 2K (fal bills by tokens, so about $0.06 for the
+picture; 1K is about $0.04), and `sync_mode` returns the
 picture in the response so fal does not keep it in its request history. It
 redraws the whole image, so the same face is asked for rather than guaranteed.
 
@@ -772,7 +773,7 @@ proves the round-trip, the request and response shapes, and the app wiring,
 so swapping the model later is a change to `vision.py` alone. When OpenCV and
 YOLO land they replace `analyse_garment`; nothing else moves.
 
-**Virtual try-on is done**, on Nano Banana Pro. See "How the try-on works" above
+**Virtual try-on is done**, on Nano Banana 3. See "How the try-on works" above
 for why, and for how to go back to FASHN.
 
 Swapping the model has stayed a change to `tryon.py`, as this section predicts:

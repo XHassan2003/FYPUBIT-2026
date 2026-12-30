@@ -1,6 +1,6 @@
 """A cap on how many try-ons one account can start in a day.
 
-Every try-on is billed — about $0.15 on fal — and `/try-on` is open to anyone
+Every try-on is billed — several cents on fal — and `/try-on` is open to anyone
 who can sign up. Signing in stops strangers; it does not stop one account, or
 one stuck retry loop in the app, from running the balance down. This does.
 

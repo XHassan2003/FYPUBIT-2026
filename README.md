@@ -442,7 +442,7 @@ Three rules it follows, all worth keeping if the model behind it changes:
 Swapping in OpenCV and YOLO later is a change to `service/vision.py` alone —
 the endpoint, the shapes and the app wiring stay as they are.
 
-**Virtual try-on is built too**, on **Nano Banana Pro**, hosted on fal. "Try it
+**Virtual try-on is built too**, on **Nano Banana 3**, hosted on fal. "Try it
 on" in the Builder opens a five-step flow: your photograph, the pieces you want
 to see, a last look at both, the wait, and the result. `app/try-on.tsx` holds
 the order things happen in, `components/TryOnSteps.tsx` the drawing,
@@ -461,8 +461,8 @@ tells it to keep the face, body, pose and background and to copy each item
 exactly, but nothing guarantees it. Compare the result with the original before
 trusting it.
 
-It needs a `FAL_KEY` in `service/.env` and no GPU, and costs about $0.15 a
-picture. Setting `ENGINE = "fashn"` in `service/tryon.py` goes back to FASHN
+It needs a `FAL_KEY` in `service/.env` and no GPU, and costs about $0.07 a
+picture (fal bills this model by tokens). Setting `ENGINE = "fashn"` in `service/tryon.py` goes back to FASHN
 v1.6, a dedicated try-on model that leaves the rest of the photograph untouched
 but cannot fit shoes. See
 [service/README.md](service/README.md#how-the-try-on-works).
@@ -575,7 +575,7 @@ Done:
   its landing screen from anywhere. Home, first in the tab bar, is the first
   screen after sign-in
 - Virtual try-on fits a top, a bottom, shoes and accessories in one call on
-  **Nano Banana Pro**. FASHN v1.6, the model before it, is still in the code: run end to end on
+  **Nano Banana 3** (Nano Banana Pro before it). FASHN v1.6, earlier still, is in the code: run end to end on
   real photographs it took **19–22s** for one garment and **45–57s** for two.
 - **Looks is a styled collage.** Pieces sit in a head-to-toe layout rather than a
   list; **Style me** shuffles the cards and settles them on the recommender's
@@ -636,8 +636,8 @@ Done:
   bucket both live on Supabase's infrastructure, not this laptop, so the
   account's wardrobe and photos persist independent of whether this machine
   is even on. (The API layer that reads and writes them is a separate
-  question — see "Left".) Wired and covered by both test suites (249 passing
-  in `service/`, 111 in the app), and **verified end to end on a physical
+  question — see "Left".) Wired and covered by both test suites (253 passing
+  in `service/`, 114 in the app), and **verified end to end on a physical
   device in Expo Go**: signed in,
   added a garment with its own photo, and watched both the item and the
   uploaded photo show up in Supabase's table editor and Storage browser —
@@ -666,11 +666,10 @@ Done:
 
 Left:
 
-- **Judging Nano Banana Pro on more photos.** A handful of real try-ons have run
-  (a three-piece outfit in 29s, a dhoti with a kurta), but how reliably it keeps
-  a face and copies a print needs more, and the six-piece case, a cap and
-  glasses together, has had little. The model redraws the whole photograph, so
-  these are judged by eye.
+- **Judging Nano Banana 3 on real photos.** It replaced Nano Banana Pro and has
+  not been run on a real photograph yet. The earlier runs (a three-piece outfit
+  in 29s, a dhoti with a kurta) were on Pro. How well it keeps a face and copies
+  a print has to be checked by eye, because it redraws the whole photograph.
 - **A phone check of the newest changes.** The Looks collage and Style me
   animation, full-screen viewing and password reset pass the typecheck, tests
   and an Android bundle, and the collage was checked in a browser, but the
@@ -694,8 +693,8 @@ Left:
 - **The offline fallback.** `buildLocalOutfit()` is still the original
   random-within-category rule, and is now the last placeholder in the codebase.
   It says so on screen, which is why it has survived this long.
-- **The report.** The written report predates the account sync, Nano Banana
-  Pro, Looks and the sign-in lock, and needs those sections.
+- **The report.** The written report predates the account sync, Nano Banana,
+  Looks and the sign-in lock, and needs those sections.
 
 Optional, if time allows: a development build (removes the Expo Go ceiling),
 OpenCV and YOLO in place of Gemini for garment analysis, and fitting the

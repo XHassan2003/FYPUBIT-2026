@@ -1,6 +1,6 @@
 """Put the user in the clothes: virtual try-on on fal.
 
-`ENGINE` picks the model. It is **Nano Banana Pro**, a general image editing
+`ENGINE` picks the model. It is **Nano Banana 3**, a general image editing
 model, because it takes the whole outfit, shoes included, in one call. The
 price of that is the thing to watch: it redraws the whole photograph, so
 nothing in the method *guarantees* the same face or the same print comes out.
@@ -76,13 +76,14 @@ log = logging.getLogger("stylist.tryon")
 # "nano-banana" or "fashn". This one line is the whole switch.
 ENGINE = "nano-banana"
 
-NANO_BANANA_MODEL = "fal-ai/nano-banana-pro/edit"
+NANO_BANANA_MODEL = "google/nano-banana-3/edit"
 FASHN_MODEL = "fal-ai/fashn/tryon/v1.6"
 # Whichever is in use, for tools/check_keys.py.
 MODEL = NANO_BANANA_MODEL if ENGINE == "nano-banana" else FASHN_MODEL
 
-# 1K and 2K cost the same, so take the detail. JPEG keeps a 2K picture small
-# enough to hand back to a phone.
+# fal bills this model by tokens, so 2K costs more than 1K (about $0.06 against
+# $0.04 for the picture itself). 2K for the detail; JPEG keeps it small enough
+# to hand back to a phone.
 NANO_BANANA_RESOLUTION = "2K"
 
 # The shapes the model can be asked for. Left to itself with several input
@@ -606,7 +607,13 @@ def _compose_outfit(person: str, aspect_ratio: str, garments: list[dict], pictur
         log.warning("try-on: no image — %s", str((result or {}).get("description"))[:500])
         raise VisionFailed("The try-on model finished without producing an image. Try again.")
 
-    log.info("try-on: done in %.1fs", time.monotonic() - started)
+    # fal reports what the request cost, so the terminal shows the real spend.
+    cost = ((result or {}).get("usage") or {}).get("cost")
+    log.info(
+        "try-on: done in %.1fs%s",
+        time.monotonic() - started,
+        f", cost ${cost:.3f}" if isinstance(cost, (int, float)) else "",
+    )
 
     if url.startswith("data:"):
         header, _, data = url.partition(",")

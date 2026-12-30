@@ -534,7 +534,7 @@ def test_a_whole_outfit_with_shoes_is_one_call(monkeypatch):
 
     assert len(calls) == 1
     model, arguments = calls[0]
-    assert model == "fal-ai/nano-banana-pro/edit"
+    assert model == "google/nano-banana-3/edit"
     # The person, then one picture per piece.
     assert len(arguments["image_urls"]) == 4
     assert arguments["sync_mode"] is True
